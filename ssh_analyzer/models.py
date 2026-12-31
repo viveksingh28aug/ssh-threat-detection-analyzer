@@ -109,3 +109,118 @@ class ParseResult:
     skipped_count: int = 0
     blank_count: int = 0
     issues: list[ParseIssue] = field(default_factory=list)
+
+
+# Standardized severity labels (Phase 3 uses threshold-based levels; Phase 4 adds 0-100 risk scores).
+SEVERITY_LOW = "LOW"
+SEVERITY_MEDIUM = "MEDIUM"
+SEVERITY_HIGH = "HIGH"
+SEVERITY_CRITICAL = "CRITICAL"
+
+# Standardized detection rule identifiers.
+RULE_BRUTE_FORCE = "ssh_brute_force"
+RULE_PASSWORD_SPRAY = "password_spraying"
+RULE_REPEATED_USERNAME = "repeated_failures_for_username"
+RULE_SUCCESS_AFTER_FAILURES = "success_after_failures"
+RULE_INVALID_USERS = "repeated_invalid_users"
+
+
+@dataclass(frozen=True)
+class DetectionConfig:
+    """Configurable thresholds and time windows for SSH threat detection.
+
+    Defaults match a 5-minute (300-second) SOC triage window:
+    - Brute-force: 5 failures = MEDIUM, 10 = HIGH, 20 = CRITICAL.
+    - Password spraying: 3 distinct usernames from one IP in 5 minutes.
+    - Repeated username guessing: 5 failures for one username in 5 minutes.
+    - Success after failures: successful login after 5 recent failures.
+    - Repeated invalid users: 3 attempts targeting non-existent accounts.
+    """
+
+    window_seconds: int = 300
+    success_window_seconds: int = 300
+    brute_force_medium_threshold: int = 5
+    brute_force_high_threshold: int = 10
+    brute_force_critical_threshold: int = 20
+    password_spray_threshold: int = 3
+    username_failure_threshold: int = 5
+    success_after_failures_threshold: int = 5
+    invalid_user_threshold: int = 3
+
+    def __post_init__(self) -> None:
+        positive_fields = {
+            "window_seconds": self.window_seconds,
+            "success_window_seconds": self.success_window_seconds,
+            "brute_force_medium_threshold": self.brute_force_medium_threshold,
+            "brute_force_high_threshold": self.brute_force_high_threshold,
+            "brute_force_critical_threshold": self.brute_force_critical_threshold,
+            "password_spray_threshold": self.password_spray_threshold,
+            "username_failure_threshold": self.username_failure_threshold,
+            "success_after_failures_threshold": self.success_after_failures_threshold,
+            "invalid_user_threshold": self.invalid_user_threshold,
+        }
+        for name, value in positive_fields.items():
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise ValueError(f"{name} must be an integer >= 1, got {value!r}")
+
+        if not (
+            self.brute_force_medium_threshold
+            <= self.brute_force_high_threshold
+            <= self.brute_force_critical_threshold
+        ):
+            raise ValueError(
+                "Brute-force thresholds must satisfy: "
+                "medium <= high <= critical."
+            )
+
+
+@dataclass(frozen=True)
+class DetectionFinding:
+    """One suspicious SSH activity finding produced by the detection engine.
+
+    Attributes:
+        rule_id: Machine-readable rule name (for example ``ssh_brute_force``).
+        source_ip: Source IPv4 address involved in the activity.
+        severity: Threshold-based level (``LOW``, ``MEDIUM``, ``HIGH``, ``CRITICAL``).
+        reason: Plain-English explanation of why the rule fired.
+        failed_attempts: Weighted count of failed attempts in the supporting window.
+        distinct_usernames: Count of unique non-``unknown`` usernames observed.
+        first_seen: Earliest UTC timestamp in the supporting evidence.
+        last_seen: Latest UTC timestamp in the supporting evidence.
+        usernames: Sorted tuple of targeted usernames observed in evidence.
+        invalid_usernames: Sorted tuple of usernames flagged as non-existent.
+        evidence: Tuple of original ``AuthEvent`` objects supporting the finding.
+        successful_username: Account logged into (only for success-after-failures).
+        success_time: UTC timestamp of the successful login, if applicable.
+    """
+
+    rule_id: str
+    source_ip: str
+    severity: str
+    reason: str
+    failed_attempts: int
+    distinct_usernames: int
+    first_seen: datetime
+    last_seen: datetime
+    usernames: tuple[str, ...]
+    invalid_usernames: tuple[str, ...] = ()
+    evidence: tuple[AuthEvent, ...] = ()
+    successful_username: str | None = None
+    success_time: datetime | None = None
+
+
+@dataclass(frozen=True)
+class DetectionResult:
+    """Aggregated output from running the Phase 3 threat detection engine."""
+
+    config: DetectionConfig
+    total_events_analyzed: int
+    total_failed_attempts: int
+    total_successful_logins: int
+    total_connection_attempts: int
+    duplicate_events_skipped: int
+    paired_invalid_user_events_collapsed: int
+    attempts_by_ip: dict[str, int]
+    attempts_by_user: dict[str, int]
+    findings: list[DetectionFinding]
+
