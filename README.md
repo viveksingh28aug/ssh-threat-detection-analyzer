@@ -67,7 +67,7 @@ No Docker, cloud account, paid API, or external database required.
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/viveksingh28aug/ssh-threat-detection-analyzer.git
 cd Bruteforce-detection-lab-main
 ```
 
