@@ -350,6 +350,11 @@ def _reconstruct_score_breakdown(alert_data: dict[str, Any]) -> dict[str, Any] |
             rule_sev = SEVERITY_CRITICAL
         elif int(alert_data["failed_attempts"]) >= 10:
             rule_sev = SEVERITY_HIGH
+        elif (
+            alert_data["rule_id"] == RULE_PASSWORD_SPRAY
+            and len(alert_data.get("target_usernames", [])) >= 9
+        ):
+            rule_sev = SEVERITY_HIGH
         else:
             rule_sev = SEVERITY_MEDIUM
 
@@ -523,6 +528,7 @@ def create_app(
     @flask_app.errorhandler(400)
     @flask_app.errorhandler(403)
     @flask_app.errorhandler(404)
+    @flask_app.errorhandler(405)
     @flask_app.errorhandler(413)
     def handle_http_error(exc: HTTPException):
         code = exc.code or 400
@@ -530,12 +536,15 @@ def create_app(
             400: "The request contained invalid input.",
             403: "Security check failed (invalid or missing CSRF token). Please reload the page and try again.",
             404: "The requested alert or investigation could not be found.",
+            405: "That HTTP method is not allowed for this endpoint.",
             413: "Uploaded log file exceeds the 5 MB safety limit.",
         }
         return render_template("error.html", code=code, message=messages.get(code, "Request error.")), code
 
     @flask_app.errorhandler(Exception)
-    def handle_unexpected_error(_exc: Exception):
+    def handle_unexpected_error(exc: Exception):
+        if isinstance(exc, HTTPException):
+            return handle_http_error(exc)
         # Never leak stack traces, SQL details, or local paths to users.
         return (
             render_template(

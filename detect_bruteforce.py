@@ -20,6 +20,8 @@ from io import StringIO
 from pathlib import Path
 from typing import TextIO
 
+from ssh_analyzer.alerts import sanitize_csv_cell
+
 
 DEFAULT_IP_FAILURE_THRESHOLD = 5
 DEFAULT_USERNAME_FAILURE_THRESHOLD = 5
@@ -769,19 +771,19 @@ def finding_to_csv_row(
     finding: DetectionFinding,
     config: DetectionConfig,
 ) -> dict[str, object]:
-    """Convert a finding to a flat CSV row."""
+    """Convert a finding to a flat CSV row with formula-injection protection."""
     return {
         "row_type": "detection",
-        "alert_severity": alert_severity(finding, config),
-        "alert_message": alert_message(finding, config),
-        "source_ip": finding.source_ip,
+        "alert_severity": sanitize_csv_cell(alert_severity(finding, config)),
+        "alert_message": sanitize_csv_cell(alert_message(finding, config)),
+        "source_ip": sanitize_csv_cell(finding.source_ip),
         "failed_attempts": finding.failed_attempts,
         "first_seen": finding.first_seen.isoformat(),
         "last_seen": finding.last_seen.isoformat(),
-        "usernames_targeted": ";".join(finding.usernames),
-        "detection_reason": finding.reason,
-        "rule_id": finding.rule_id,
-        "successful_username": finding.successful_username or "",
+        "usernames_targeted": sanitize_csv_cell(";".join(finding.usernames)),
+        "detection_reason": sanitize_csv_cell(finding.reason),
+        "rule_id": sanitize_csv_cell(finding.rule_id),
+        "successful_username": sanitize_csv_cell(finding.successful_username or ""),
         "success_time": finding.success_time.isoformat() if finding.success_time else "",
         "metric": "",
         "value": "",
@@ -811,7 +813,7 @@ def format_csv_report(
                 "failed_attempts": count,
                 "first_seen": "",
                 "last_seen": "",
-                "usernames_targeted": username,
+                "usernames_targeted": sanitize_csv_cell(username),
                 "detection_reason": "",
                 "rule_id": "",
                 "successful_username": "",
