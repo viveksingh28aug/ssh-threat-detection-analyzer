@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}SSH Threat Detection &amp; SOC Dashboard{% endblock %}</title>
+    <style>
+      :root {
+        --bg: #eef2f6;
+        --paper: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --line: #cbd5e1;
+        --line-soft: #e2e8f0;
+        --nav-bg: #0f172a;
+        --nav-ink: #f8fafc;
+        --accent: #0f766e;
+        --accent-hover: #115e59;
+        --accent-soft: #ccfbf1;
+        --critical: #991b1b;
+        --critical-bg: #fee2e2;
+        --high: #9a3412;
+        --high-bg: #ffedd5;
+        --medium: #854d0e;
+        --medium-bg: #fef9c3;
+        --low: #1e40af;
+        --low-bg: #dbeafe;
+        --ok: #166534;
+        --ok-bg: #dcfce7;
+        --radius: 14px;
+        --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.45;
+      }
+
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      .topbar {
+        background: var(--nav-bg);
+        color: var(--nav-ink);
+        padding: 14px 20px;
+        border-bottom: 3px solid var(--accent);
+      }
+
+      .topbar-inner {
+        max-width: 1280px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #2dd4bf;
+        display: inline-block;
+      }
+
+      nav { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.94rem; }
+      nav a { color: #cbd5e1; font-weight: 600; }
+      nav a:hover { color: #ffffff; text-decoration: none; }
+
+      .container {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 24px 20px 56px;
+        display: grid;
+        gap: 20px;
+      }
+
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line-soft);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 20px;
+      }
+
+      .card h2, .card h3 { margin-top: 0; margin-bottom: 12px; }
+
+      .muted { color: var(--muted); font-size: 0.92rem; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.88rem; }
+
+      .flash {
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-weight: 600;
+      }
+      .flash.success { background: var(--ok-bg); color: var(--ok); border: 1px solid #86efac; }
+      .flash.error { background: var(--critical-bg); color: var(--critical); border: 1px solid #fca5a5; }
+
+      .badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      .badge.CRITICAL { background: var(--critical-bg); color: var(--critical); }
+      .badge.HIGH { background: var(--high-bg); color: var(--high); }
+      .badge.MEDIUM { background: var(--medium-bg); color: var(--medium); }
+      .badge.LOW { background: var(--low-bg); color: var(--low); }
+      .badge.NEW { background: #e2e8f0; color: #334155; }
+      .badge.INVESTIGATING { background: #fef3c7; color: #92400e; }
+      .badge.RESOLVED { background: var(--ok-bg); color: var(--ok); }
+      .badge.FALSE_POSITIVE { background: #f1f5f9; color: #64748b; }
+      .badge.mitre { background: #ede9fe; color: #5b21b6; }
+
+      .grid-kpi {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+
+      .kpi {
+        background: #f8fafc;
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .kpi span { display: block; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em; }
+      .kpi strong { display: block; margin-top: 6px; font-size: 1.85rem; line-height: 1.1; }
+      .kpi.crit strong { color: var(--critical); }
+      .kpi.high strong { color: var(--high); }
+      .kpi.med strong { color: var(--medium); }
+      .kpi.low strong { color: var(--low); }
+      .kpi.ok strong { color: var(--ok); }
+
+      .grid-2 {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      }
+
+      .grid-3 {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      }
+
+      .bar-row { margin-bottom: 10px; }
+      .bar-head { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 4px; gap: 8px; }
+      .bar-track { height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+      .bar-fill { height: 100%; background: linear-gradient(90deg, #0f766e, #14b8a6); border-radius: 999px; }
+
+      label { display: block; font-size: 0.86rem; font-weight: 700; margin-bottom: 5px; color: #334155; }
+      input[type="text"], input[type="number"], input[type="file"], select, textarea {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #ffffff;
+        color: var(--ink);
+        font: inherit;
+        font-size: 0.92rem;
+      }
+      textarea { min-height: 120px; resize: vertical; }
+      textarea.logbox { min-height: 190px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 15px;
+        border: 0;
+        border-radius: 8px;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .btn:hover { text-decoration: none; }
+      .btn-primary { background: var(--accent); color: #ffffff; }
+      .btn-primary:hover { background: var(--accent-hover); }
+      .btn-secondary { background: #e2e8f0; color: #1e293b; }
+      .btn-secondary:hover { background: #cbd5e1; }
+      .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
+
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+      table { width: 100%; border-collapse: collapse; font-size: 0.89rem; }
+      th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+      th { color: #475569; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; background: #f8fafc; }
+      .table-wrap { overflow-x: auto; }
+
+      pre {
+        margin: 0;
+        padding: 14px;
+        border-radius: 10px;
+        background: #0f172a;
+        color: #e2e8f0;
+        font-size: 0.82rem;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .empty {
+        padding: 18px;
+        background: #f8fafc;
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.82rem;
+        padding: 12px 20px 32px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="{{ url_for('index') }}" class="brand">
+          <span class="brand-dot"></span>
+          SSH Threat Detection &amp; SOC Dashboard
+        </a>
+        <nav>
+          <a href="{{ url_for('index') }}">Overview</a>
+          <a href="{{ url_for('investigations_list') }}">Investigations</a>
+          <a href="{{ url_for('export_alerts_json_route') }}">Export Alerts JSON</a>
+          <a href="{{ url_for('export_alerts_csv_route') }}">Export Alerts CSV</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+      Educational Defensive Security Lab &middot; Localhost Only &middot; Zero External CDNs
+    </footer>
+  </body>
+</html>

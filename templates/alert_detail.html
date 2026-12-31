@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Alert {{ alert.alert_id }} &mdash; SOC Dashboard{% endblock %}
+
+{% block content %}
+  <div>
+    <a href="{{ url_for('index') }}">&larr; Back to Overview Dashboard</a>
+  </div>
+
+  <!-- Alert Header Card -->
+  <section class="card">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px;">
+      <div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px;">
+          <span class="badge {{ alert.severity }}">{{ alert.severity }}</span>
+          <span class="badge {{ alert.status }}">{{ alert.status }}</span>
+          <span class="mono muted">{{ alert.alert_id }}</span>
+        </div>
+        <h1 style="margin: 0 0 6px; font-size: 1.5rem;">{{ alert.title }}</h1>
+        <p style="margin: 0; color: var(--muted);">{{ alert.description }}</p>
+      </div>
+      <div style="text-align: right;">
+        <div class="muted">Risk Score</div>
+        <div style="font-size: 2.2rem; font-weight: 800; line-height: 1;">{{ alert.risk_score }}<span style="font-size: 1rem; color: var(--muted);">/100</span></div>
+      </div>
+    </div>
+
+    <div class="grid-kpi" style="margin-top: 18px;">
+      <div class="kpi"><span>Source IP</span><strong class="mono" style="font-size: 1.2rem;">{{ alert.source_ip }}</strong></div>
+      <div class="kpi"><span>Failed Attempts</span><strong style="font-size: 1.4rem;">{{ alert.failed_attempts }}</strong></div>
+      <div class="kpi"><span>Rule ID</span><strong class="mono" style="font-size: 0.95rem;">{{ alert.rule_id }}</strong></div>
+      <div class="kpi"><span>Targeted Accounts</span><strong style="font-size: 0.95rem;">{{ alert.target_usernames|join(', ') or 'unknown' }}</strong></div>
+      {% if alert.successful_username %}
+        <div class="kpi crit"><span>Successful Login</span><strong style="font-size: 1.15rem;">{{ alert.successful_username }}</strong></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Score Breakdown + MITRE ATT&CK -->
+  <section class="grid-2">
+    <div class="card">
+      <h2>Risk Score Breakdown</h2>
+      {% if breakdown %}
+        <p class="muted">Base score: <strong>{{ breakdown.base_score }}</strong> &middot; Raw sum: <strong>{{ breakdown.raw_score }}</strong> &middot; Final clamped score: <strong>{{ breakdown.final_score }}/100</strong></p>
+        <table>
+          <thead>
+            <tr><th>Factor</th><th>Points</th><th>Reason</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">base_score</td>
+              <td><strong>+{{ breakdown.base_score }}</strong></td>
+              <td>Starting risk for rule <span class="mono">{{ alert.rule_id }}</span></td>
+            </tr>
+            {% for f in breakdown.factors %}
+              <tr>
+                <td class="mono">{{ f.name }}</td>
+                <td><strong>+{{ f.points }}</strong></td>
+                <td>{{ f.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty">Score breakdown unavailable for this alert.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>MITRE ATT&amp;CK Mappings</h2>
+      {% if alert.mitre_mappings %}
+        <div style="display: grid; gap: 12px;">
+          {% for m in alert.mitre_mappings %}
+            <div style="border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px; background: #faf5ff;">
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px;">
+                <span class="badge mitre">{{ m.technique_id }}</span>
+                <strong>{{ m.technique_name }}</strong>
+                <span class="muted">({{ m.tactic }})</span>
+                <span class="badge {{ m.confidence }}">{{ m.confidence }} confidence</span>
+              </div>
+              <p style="margin: 4px 0; font-size: 0.9rem;">{{ m.rationale }}</p>
+              <div class="muted" style="font-size: 0.82rem;">Backed by {{ m.supporting_evidence|length }} supporting log line(s).</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty">No MITRE ATT&amp;CK techniques met the evidence threshold for this alert.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Recommended Actions -->
+  <section class="card">
+    <h2>Recommended SOC L1 Actions</h2>
+    <ul style="margin: 0; padding-left: 20px; display: grid; gap: 6px;">
+      {% for action in alert.recommended_actions %}
+        <li>{{ action }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <!-- Supporting Log Evidence -->
+  <section class="card">
+    <h2>Supporting Log Evidence ({{ alert.evidence|length }})</h2>
+    {% if alert.evidence %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>UTC Timestamp</th>
+              <th>Event</th>
+              <th>User</th>
+              <th>Source</th>
+              <th>Raw Log Line</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in alert.evidence %}
+              <tr>
+                <td class="mono" style="white-space: nowrap;">{{ ev.timestamp[:19].replace('T', ' ') }}</td>
+                <td class="mono">{{ ev.event_type }}</td>
+                <td class="mono">{{ ev.username }}</td>
+                <td class="mono">{{ ev.source_file }}:{{ ev.line_number }}</td>
+                <td class="mono">{{ ev.raw_line }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">No log evidence attached to this alert.</div>
+    {% endif %}
+  </section>
+
+  <!-- Incident Investigation Workbench (SQLite Phase 7) -->
+  <section class="card">
+    <h2>Incident Investigation Workbench</h2>
+    {% if not investigation %}
+      <p class="muted">No investigation exists yet for this alert. Open one to assign an analyst, add timestamped notes, update status, and export investigation reports.</p>
+      <form method="post" action="{{ url_for('create_investigation_route', alert_id=alert.alert_id) }}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end; max-width: 480px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div style="flex: 1; min-width: 200px;">
+          <label for="assigned_analyst">Assign Analyst (optional)</label>
+          <input id="assigned_analyst" type="text" name="assigned_analyst" placeholder="e.g. analyst_l1" maxlength="80">
+        </div>
+        <button class="btn btn-primary" type="submit">Open Investigation</button>
+      </form>
+    {% else %}
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px;">
+        <div>
+          <span class="mono"><strong>{{ investigation.investigation_id }}</strong></span>
+          &middot; <span class="badge {{ investigation.status }}">{{ investigation.status }}</span>
+          &middot; <span class="muted">Assigned: <strong>{{ investigation.assigned_analyst or 'Unassigned' }}</strong></span>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('export_investigation_json_route', inv_id=investigation.investigation_id) }}">Export Report JSON</a>
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('export_investigation_csv_route', inv_id=investigation.investigation_id) }}">Export Report CSV</a>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <form method="post" action="{{ url_for('assign_analyst_route', inv_id=investigation.investigation_id) }}" style="display: grid; gap: 8px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="inv_assign">Reassign Analyst</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="inv_assign" type="text" name="assigned_analyst" value="{{ investigation.assigned_analyst or '' }}" placeholder="analyst_name" maxlength="80" required>
+            <button class="btn btn-secondary" type="submit">Assign</button>
+          </div>
+        </form>
+
+        <form method="post" action="{{ url_for('update_status_route', inv_id=investigation.investigation_id) }}" style="display: grid; gap: 8px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="inv_status">Update Status</label>
+          <div style="display: grid; gap: 8px; grid-template-columns: 1fr 1fr auto;">
+            <select id="inv_status" name="status">
+              {% for st in status_order %}
+                <option value="{{ st }}" {% if investigation.status == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+            <input type="text" name="reason" placeholder="Reason (optional)" maxlength="500">
+            <button class="btn btn-primary" type="submit">Update</button>
+          </div>
+          <input type="hidden" name="changed_by" value="{{ investigation.assigned_analyst or 'analyst' }}">
+        </form>
+      </div>
+
+      <div class="grid-2">
+        <form method="post" action="{{ url_for('add_note_route', inv_id=investigation.investigation_id) }}" style="display: grid; gap: 8px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="note_text">Add Investigation Note</label>
+          <input type="text" name="author" value="{{ investigation.assigned_analyst or 'analyst' }}" placeholder="Author" maxlength="80">
+          <textarea id="note_text" name="note_text" placeholder="Document findings, IPs checked, owner confirmations..." maxlength="2000" required></textarea>
+          <div><button class="btn btn-secondary" type="submit">Save Note</button></div>
+        </form>
+
+        <form method="post" action="{{ url_for('record_conclusion_route', inv_id=investigation.investigation_id) }}" style="display: grid; gap: 8px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="conclusion">Investigation Conclusion</label>
+          <textarea id="conclusion" name="conclusion" placeholder="Summarize root cause, containment, and final disposition..." maxlength="2000" required>{{ investigation.conclusion or '' }}</textarea>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <select name="mark_status" style="width: auto;">
+              <option value="">Keep current status</option>
+              <option value="RESOLVED">Mark RESOLVED</option>
+              <option value="FALSE_POSITIVE">Mark FALSE_POSITIVE</option>
+              <option value="INVESTIGATING">Mark INVESTIGATING</option>
+            </select>
+            <input type="hidden" name="updated_by" value="{{ investigation.assigned_analyst or 'analyst' }}">
+            <button class="btn btn-primary" type="submit">Save Conclusion</button>
+          </div>
+        </form>
+      </div>
+
+      {% if investigation.conclusion %}
+        <div style="margin-top: 16px; padding: 12px 16px; border-radius: 10px; background: var(--ok-bg); color: var(--ok);">
+          <strong>Recorded Conclusion:</strong> {{ investigation.conclusion }}
+        </div>
+      {% endif %}
+
+      <div class="grid-2" style="margin-top: 20px;">
+        <div>
+          <h3>Investigation Notes ({{ investigation.notes|length }})</h3>
+          {% if investigation.notes %}
+            <div style="display: grid; gap: 10px;">
+              {% for note in investigation.notes %}
+                <div style="border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 12px; background: #f8fafc;">
+                  <div class="muted" style="font-size: 0.8rem;"><strong>{{ note.author }}</strong> &middot; <span class="mono">{{ note.created_at[:19].replace('T', ' ') }} UTC</span></div>
+                  <div style="margin-top: 4px; white-space: pre-wrap;">{{ note.note_text }}</div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty">No notes added yet.</div>
+          {% endif %}
+        </div>
+
+        <div>
+          <h3>Status Audit History ({{ investigation.status_history|length }})</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>When (UTC)</th><th>Change</th><th>By</th><th>Reason</th></tr>
+              </thead>
+              <tbody>
+                {% for h in investigation.status_history %}
+                  <tr>
+                    <td class="mono" style="white-space: nowrap;">{{ h.changed_at[:19].replace('T', ' ') }}</td>
+                    <td>
+                      {% if h.old_status %}{{ h.old_status }} &rarr; {% endif %}
+                      <strong>{{ h.new_status }}</strong>
+                    </td>
+                    <td>{{ h.changed_by }}</td>
+                    <td>{% if h.reason %}{{ h.reason }}{% else %}&mdash;{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

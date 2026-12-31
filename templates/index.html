@@ -1,502 +1,330 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SSH Brute-Force Detector</title>
-    <style>
-      :root {
-        --bg: #f4efe5;
-        --paper: #fffdf8;
-        --ink: #1f2933;
-        --muted: #66788a;
-        --line: #d6c8ae;
-        --accent: #14532d;
-        --accent-soft: #d7f3df;
-        --warning: #92400e;
-        --warning-soft: #fde7c7;
-        --critical: #991b1b;
-        --critical-soft: #fee2e2;
-        --info: #1d4ed8;
-        --info-soft: #dbeafe;
-        --shadow: 0 16px 40px rgba(41, 37, 36, 0.08);
-      }
+{% extends "base.html" %}
+{% block title %}SSH Brute-Force Detector &amp; Local SOC Dashboard{% endblock %}
 
-      * {
-        box-sizing: border-box;
-      }
+{% block content %}
+  <!-- Overview Banner -->
+  <section class="card" style="background: linear-gradient(135deg, #0f172a 0%, #115e59 100%); color: #f8fafc; border: none;">
+    <h1 style="margin: 0 0 6px; font-size: 1.7rem;">SSH Brute-Force Detector &amp; SOC Console</h1>
+    <p style="margin: 0; color: #cbd5e1; max-width: 780px;">
+      Analyze Linux SSH authentication logs, calculate transparent 0&ndash;100 risk scores,
+      review conservative MITRE ATT&amp;CK mappings, and track incident investigations locally in SQLite.
+    </p>
+  </section>
 
-      body {
-        margin: 0;
-        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        color: var(--ink);
-        background:
-          radial-gradient(circle at top right, #efe4cc, transparent 28%),
-          linear-gradient(180deg, #f8f2e8 0%, #f3ede1 100%);
-      }
+  <!-- KPI Cards -->
+  <section class="grid-kpi">
+    <div class="kpi"><span>Total Alerts</span><strong>{{ metrics.total_alerts }}</strong></div>
+    <div class="kpi crit"><span>Critical</span><strong>{{ metrics.severity_counts.CRITICAL }}</strong></div>
+    <div class="kpi high"><span>High</span><strong>{{ metrics.severity_counts.HIGH }}</strong></div>
+    <div class="kpi med"><span>Medium</span><strong>{{ metrics.severity_counts.MEDIUM }}</strong></div>
+    <div class="kpi low"><span>Low</span><strong>{{ metrics.severity_counts.LOW }}</strong></div>
+    <div class="kpi"><span>Open Investigations</span><strong>{{ metrics.open_investigations }}</strong></div>
+    <div class="kpi ok"><span>Resolved</span><strong>{{ metrics.resolved_investigations }}</strong></div>
+  </section>
 
-      .shell {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 32px 20px 56px;
-      }
-
-      .hero {
-        background: linear-gradient(135deg, #1f4d3a 0%, #2f6b51 100%);
-        color: #f8fafc;
-        border-radius: 24px;
-        padding: 28px;
-        box-shadow: var(--shadow);
-      }
-
-      .hero h1 {
-        margin: 0 0 10px;
-        font-size: clamp(2rem, 4vw, 3rem);
-        line-height: 1.05;
-      }
-
-      .hero p {
-        max-width: 760px;
-        margin: 0;
-        color: rgba(248, 250, 252, 0.92);
-        font-size: 1.05rem;
-      }
-
-      .layout {
-        display: grid;
-        gap: 24px;
-        margin-top: 24px;
-      }
-
-      .panel {
-        background: var(--paper);
-        border: 1px solid rgba(122, 97, 63, 0.16);
-        border-radius: 22px;
-        box-shadow: var(--shadow);
-      }
-
-      .panel-body {
-        padding: 22px;
-      }
-
-      .panel h2,
-      .panel h3 {
-        margin-top: 0;
-      }
-
-      .input-grid {
-        display: grid;
-        gap: 24px;
-      }
-
-      @media (min-width: 960px) {
-        .input-grid {
-          grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.9fr);
-        }
-
-        .summary-grid,
-        .charts-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      .field-group {
-        margin-bottom: 16px;
-      }
-
-      label {
-        display: block;
-        margin-bottom: 8px;
-        font-weight: 700;
-      }
-
-      input[type="text"],
-      input[type="number"],
-      input[type="file"],
-      textarea {
-        width: 100%;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 12px 14px;
-        background: #fffefb;
-        color: var(--ink);
-        font: inherit;
-      }
-
-      textarea {
-        min-height: 360px;
-        resize: vertical;
-        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-        font-size: 0.95rem;
-        line-height: 1.45;
-      }
-
-      .controls-grid {
-        display: grid;
-        gap: 14px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .controls-grid .field-group:last-child {
-        grid-column: 1 / -1;
-      }
-
-      .button-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 20px;
-      }
-
-      button {
-        border: 0;
-        border-radius: 999px;
-        padding: 12px 18px;
-        font: inherit;
-        font-weight: 700;
-        cursor: pointer;
-      }
-
-      .primary {
-        background: #174b35;
-        color: #f8fafc;
-      }
-
-      .secondary {
-        background: #e8dcc8;
-        color: #3b3024;
-      }
-
-      .hint {
-        color: var(--muted);
-        font-size: 0.94rem;
-      }
-
-      .error {
-        border-left: 5px solid #b91c1c;
-        background: #fff0f0;
-        color: #7f1d1d;
-        padding: 14px 16px;
-        border-radius: 14px;
-      }
-
-      .summary-grid,
-      .charts-grid,
-      .finding-grid {
-        display: grid;
-        gap: 18px;
-      }
-
-      .stat-card {
-        padding: 18px;
-        border-radius: 18px;
-        background: linear-gradient(180deg, #fffaf2 0%, #f9f0df 100%);
-        border: 1px solid rgba(123, 97, 63, 0.12);
-      }
-
-      .stat-card span {
-        display: block;
-        color: var(--muted);
-        font-size: 0.88rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .stat-card strong {
-        display: block;
-        margin-top: 8px;
-        font-size: 2rem;
-      }
-
-      .finding-card {
-        border: 1px solid rgba(122, 97, 63, 0.16);
-        border-radius: 18px;
-        padding: 18px;
-        background: #fffefb;
-      }
-
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        border-radius: 999px;
-        padding: 6px 12px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-
-      .badge.warning {
-        color: var(--warning);
-        background: var(--warning-soft);
-      }
-
-      .badge.critical {
-        color: var(--critical);
-        background: var(--critical-soft);
-      }
-
-      .badge.info {
-        color: var(--info);
-        background: var(--info-soft);
-      }
-
-      .finding-meta {
-        display: grid;
-        gap: 8px;
-        margin-top: 14px;
-        color: var(--muted);
-        font-size: 0.95rem;
-      }
-
-      .chart-card {
-        padding: 18px;
-        border-radius: 18px;
-        background: linear-gradient(180deg, #fffefb 0%, #fbf4e7 100%);
-        border: 1px solid rgba(122, 97, 63, 0.16);
-      }
-
-      .bar-row {
-        margin-bottom: 12px;
-      }
-
-      .bar-header {
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 6px;
-        font-size: 0.94rem;
-      }
-
-      .bar-track {
-        height: 12px;
-        border-radius: 999px;
-        background: #eadfcf;
-        overflow: hidden;
-      }
-
-      .bar-fill {
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #28614a 0%, #67b48a 100%);
-      }
-
-      pre {
-        margin: 0;
-        padding: 16px;
-        overflow-x: auto;
-        border-radius: 18px;
-        background: #1f2933;
-        color: #edf2f7;
-        font-size: 0.92rem;
-        line-height: 1.5;
-      }
-
-      .empty {
-        padding: 18px;
-        border-radius: 18px;
-        background: #f7f1e5;
-        color: #5b4a36;
-      }
-    </style>
-  </head>
-  <body>
-    <main class="shell">
-      <section class="hero">
-        <h1>SSH Brute-Force Detector</h1>
-        <p>
-          Paste Linux auth logs or upload an <code>auth.log</code> file to detect
-          repeated SSH failures, username spraying, and successful logins after
-          a burst of failed attempts. This browser version is designed to run
-          cleanly on Replit.
-        </p>
-      </section>
-
-      <section class="panel">
-        <div class="panel-body">
-          <h2>Analyze a log</h2>
-          <form method="post" enctype="multipart/form-data" class="input-grid">
-            <div>
-              <div class="field-group">
-                <label for="log_text">Auth log text</label>
-                <textarea id="log_text" name="log_text" placeholder="Paste SSH auth.log content here">{{ log_text }}</textarea>
+  <!-- Visual Analytics (100% offline inline SVG + CSS) -->
+  <section class="grid-2">
+    <div class="card">
+      <h2>Alert Severity Distribution</h2>
+      {% if metrics.total_alerts > 0 %}
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px;">
+          <svg width="128" height="128" viewBox="0 0 110 110" aria-label="Severity distribution donut chart">
+            <circle cx="55" cy="55" r="42" fill="none" stroke="#e2e8f0" stroke-width="18"></circle>
+            {% for seg in metrics.donut_segments %}
+              <circle
+                cx="55" cy="55" r="42" fill="none"
+                stroke="{{ seg.color }}"
+                stroke-width="18"
+                stroke-dasharray="{{ seg.dash }}"
+                stroke-dashoffset="{{ seg.offset }}"
+                transform="rotate(-90 55 55)"
+              ></circle>
+            {% endfor %}
+            <text x="55" y="60" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">{{ metrics.total_alerts }}</text>
+          </svg>
+          <div style="display: grid; gap: 8px; flex: 1; min-width: 140px;">
+            {% for sev in severity_order %}
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="badge {{ sev }}">{{ sev }}</span>
+                <strong>{{ metrics.severity_counts[sev] }}</strong>
               </div>
-              <p class="hint">
-                Tip: for a quick demo, click <strong>Load sample log</strong> to
-                use the included lab file.
-              </p>
-            </div>
-
-            <div>
-              <div class="field-group">
-                <label for="log_file">Upload log file</label>
-                <input id="log_file" name="log_file" type="file" accept=".log,.txt">
-              </div>
-
-              <div class="controls-grid">
-                <div class="field-group">
-                  <label for="ip_failure_threshold">IP failure threshold</label>
-                  <input id="ip_failure_threshold" name="ip_failure_threshold" type="number" min="1" value="{{ form_values.ip_failure_threshold }}">
-                </div>
-                <div class="field-group">
-                  <label for="username_failure_threshold">Username failure threshold</label>
-                  <input id="username_failure_threshold" name="username_failure_threshold" type="number" min="1" value="{{ form_values.username_failure_threshold }}">
-                </div>
-                <div class="field-group">
-                  <label for="username_spray_threshold">Username spray threshold</label>
-                  <input id="username_spray_threshold" name="username_spray_threshold" type="number" min="1" value="{{ form_values.username_spray_threshold }}">
-                </div>
-                <div class="field-group">
-                  <label for="success_after_failures_threshold">Success-after-failures threshold</label>
-                  <input id="success_after_failures_threshold" name="success_after_failures_threshold" type="number" min="1" value="{{ form_values.success_after_failures_threshold }}">
-                </div>
-                <div class="field-group">
-                  <label for="window_seconds">Detection window (seconds)</label>
-                  <input id="window_seconds" name="window_seconds" type="number" min="1" value="{{ form_values.window_seconds }}">
-                </div>
-                <div class="field-group">
-                  <label for="success_window_seconds">Success window (seconds)</label>
-                  <input id="success_window_seconds" name="success_window_seconds" type="number" min="1" value="{{ form_values.success_window_seconds }}">
-                </div>
-                <div class="field-group">
-                  <label for="top_users">Top usernames to show</label>
-                  <input id="top_users" name="top_users" type="number" min="1" value="{{ form_values.top_users }}">
-                </div>
-              </div>
-
-              <div class="button-row">
-                <button class="primary" type="submit">Analyze log</button>
-                <button class="secondary" type="submit" name="use_sample" value="1">Load sample log</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      {% if error %}
-        <section class="panel">
-          <div class="panel-body">
-            <div class="error">{{ error }}</div>
+            {% endfor %}
           </div>
-        </section>
+        </div>
+      {% else %}
+        <div class="empty">No alerts yet. Analyze a log below or load the sample log.</div>
       {% endif %}
+    </div>
 
-      {% if results %}
-        <section class="layout">
-          <section class="panel">
-            <div class="panel-body">
-              <h2>Detection summary</h2>
-              <p class="hint">
-                Source: <strong>{{ results.result.log_path }}</strong>
-              </p>
-              <div class="summary-grid">
-                <article class="stat-card">
-                  <span>Failed attempts</span>
-                  <strong>{{ results.result.total_failed }}</strong>
-                </article>
-                <article class="stat-card">
-                  <span>Successful logins</span>
-                  <strong>{{ results.result.total_successful }}</strong>
-                </article>
-                <article class="stat-card">
-                  <span>Parsed SSH events</span>
-                  <strong>{{ results.result.parsed_events }}</strong>
-                </article>
-                <article class="stat-card">
-                  <span>Detection findings</span>
-                  <strong>{{ results.findings|length }}</strong>
-                </article>
-              </div>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-body">
-              <h2>Findings</h2>
-              {% if results.findings %}
-                <div class="finding-grid">
-                  {% for finding in results.findings %}
-                    <article class="finding-card">
-                      <div class="badge {{ finding.severity }}">{{ finding.severity }}</div>
-                      <h3>{{ finding.rule_id }}</h3>
-                      <p>{{ finding.reason }}</p>
-                      <div class="finding-meta">
-                        <div><strong>Source IP:</strong> {{ finding.source_ip }}</div>
-                        <div><strong>Failed attempts:</strong> {{ finding.failed_attempts }}</div>
-                        <div><strong>Usernames:</strong> {{ finding.usernames }}</div>
-                        <div><strong>First seen:</strong> {{ finding.first_seen }}</div>
-                        <div><strong>Last seen:</strong> {{ finding.last_seen }}</div>
-                        {% if finding.successful_username %}
-                          <div><strong>Successful username:</strong> {{ finding.successful_username }}</div>
-                        {% endif %}
-                        {% if finding.success_time %}
-                          <div><strong>Success time:</strong> {{ finding.success_time }}</div>
-                        {% endif %}
-                      </div>
-                    </article>
-                  {% endfor %}
-                </div>
-              {% else %}
-                <div class="empty">
-                  No likely brute-force activity was detected with the current thresholds.
-                </div>
-              {% endif %}
-            </div>
-          </section>
-
-          <section class="charts-grid">
-            <section class="panel">
-              <div class="panel-body chart-card">
-                <h2>Top attacker IPs</h2>
-                {% if results.top_ip_chart %}
-                  {% for row in results.top_ip_chart %}
-                    <div class="bar-row">
-                      <div class="bar-header">
-                        <span>{{ row.label }}</span>
-                        <strong>{{ row.count }}</strong>
-                      </div>
-                      <div class="bar-track">
-                        <div class="bar-fill" style="width: {{ row.percent }}%"></div>
-                      </div>
-                    </div>
-                  {% endfor %}
-                {% else %}
-                  <div class="empty">No failed SSH source IPs found.</div>
-                {% endif %}
-              </div>
-            </section>
-
-            <section class="panel">
-              <div class="panel-body chart-card">
-                <h2>Most targeted usernames</h2>
-                {% if results.top_user_chart %}
-                  {% for row in results.top_user_chart %}
-                    <div class="bar-row">
-                      <div class="bar-header">
-                        <span>{{ row.label }}</span>
-                        <strong>{{ row.count }}</strong>
-                      </div>
-                      <div class="bar-track">
-                        <div class="bar-fill" style="width: {{ row.percent }}%"></div>
-                      </div>
-                    </div>
-                  {% endfor %}
-                {% else %}
-                  <div class="empty">No targeted usernames found.</div>
-                {% endif %}
-              </div>
-            </section>
-          </section>
-
-          <section class="panel">
-            <div class="panel-body">
-              <h2>Analyst report</h2>
-              <pre>{{ results.report_text }}</pre>
-            </div>
-          </section>
-        </section>
+    <div class="card">
+      <h2>Incident Timeline (UTC)</h2>
+      {% if metrics.timeline_bars %}
+        <div style="overflow-x: auto;">
+          <svg width="{{ metrics.timeline_width }}" height="162" role="img" aria-label="Incident timeline bar chart">
+            {% for bar in metrics.timeline_bars %}
+              <rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}" rx="4" fill="#0f766e">
+                <title>{{ bar.full_label }}: {{ bar.count }} alert(s)</title>
+              </rect>
+              <text x="{{ bar.x + bar.width / 2 }}" y="{{ bar.y - 6 }}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">{{ bar.count }}</text>
+              <text x="{{ bar.x + bar.width / 2 }}" y="152" text-anchor="middle" font-size="10" fill="#475569">{{ bar.label }}</text>
+            {% endfor %}
+          </svg>
+        </div>
+      {% else %}
+        <div class="empty">Timeline populates once alerts are persisted.</div>
       {% endif %}
-    </main>
-  </body>
-</html>
+    </div>
+  </section>
+
+  <section class="grid-3">
+    <div class="card">
+      <h3>Top attacker IPs</h3>
+      {% if metrics.top_ips %}
+        {% for row in metrics.top_ips %}
+          <div class="bar-row">
+            <div class="bar-head"><span class="mono">{{ row.label }}</span><strong>{{ row.count }}</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width: {{ row.percent }}%;"></div></div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">No source IPs recorded yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Most Targeted Usernames</h3>
+      {% if metrics.top_users %}
+        {% for row in metrics.top_users %}
+          <div class="bar-row">
+            <div class="bar-head"><span class="mono">{{ row.label }}</span><strong>{{ row.count }}</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width: {{ row.percent }}%;"></div></div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">No targeted usernames recorded yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Detection Rule Distribution</h3>
+      {% if metrics.rule_chart %}
+        {% for row in metrics.rule_chart %}
+          <div class="bar-row">
+            <div class="bar-head"><span>{{ row.label }}</span><strong>{{ row.count }}</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width: {{ row.percent }}%; background: linear-gradient(90deg, #4338ca, #6366f1);"></div></div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">No rules triggered yet.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Alerts Table + Multi-Filter -->
+  <section class="card">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px;">
+      <h2 style="margin: 0;">Detected Alerts ({{ alerts|length }})</h2>
+      <div class="btn-row">
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('export_alerts_json_route', severity=filters.severity, rule_id=filters.rule_id, source_ip=filters.source_ip, status=filters.status) }}">Export Filtered JSON</a>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('export_alerts_csv_route', severity=filters.severity, rule_id=filters.rule_id, source_ip=filters.source_ip, status=filters.status) }}">Export Filtered CSV</a>
+      </div>
+    </div>
+
+    <form method="get" action="{{ url_for('index') }}" style="display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; align-items: end;">
+      <div>
+        <label for="f_severity">Severity</label>
+        <select id="f_severity" name="severity">
+          <option value="">All severities</option>
+          {% for sev in severity_order %}
+            <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="f_rule">Detection Rule</label>
+        <select id="f_rule" name="rule_id">
+          <option value="">All rules</option>
+          {% for rid, label in rule_labels.items() %}
+            <option value="{{ rid }}" {% if filters.rule_id == rid %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="f_ip">Source IP</label>
+        <input id="f_ip" type="text" name="source_ip" value="{{ filters.source_ip }}" placeholder="e.g. 192.0.2.44">
+      </div>
+      <div>
+        <label for="f_status">Status</label>
+        <select id="f_status" name="status">
+          <option value="">All statuses</option>
+          {% for st in status_order %}
+            <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Apply Filters</button>
+        <a class="btn btn-secondary" href="{{ url_for('index') }}">Reset</a>
+      </div>
+    </form>
+
+    {% if alerts %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Alert ID</th>
+              <th>Severity</th>
+              <th>Risk</th>
+              <th>Rule</th>
+              <th>Source IP</th>
+              <th>Failures</th>
+              <th>MITRE</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for alert in alerts %}
+              <tr>
+                <td class="mono"><a href="{{ url_for('alert_detail', alert_id=alert.alert_id) }}">{{ alert.alert_id }}</a></td>
+                <td><span class="badge {{ alert.severity }}">{{ alert.severity }}</span></td>
+                <td><strong>{{ alert.risk_score }}/100</strong></td>
+                <td>
+                  <div><strong>{{ rule_labels.get(alert.rule_id, alert.rule_id) }}</strong></div>
+                  <div class="mono muted">{{ alert.rule_id }}</div>
+                </td>
+                <td class="mono">{{ alert.source_ip }}</td>
+                <td>{{ alert.failed_attempts }}</td>
+                <td>
+                  {% for tid in alert.mitre_techniques %}
+                    <span class="badge mitre">{{ tid }}</span>
+                  {% else %}
+                    <span class="muted">&mdash;</span>
+                  {% endfor %}
+                </td>
+                <td><span class="badge {{ alert.status }}">{{ alert.status }}</span></td>
+                <td><a class="btn btn-primary btn-sm" href="{{ url_for('alert_detail', alert_id=alert.alert_id) }}">Inspect</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">No alerts match the current filter criteria.</div>
+    {% endif %}
+  </section>
+
+  <!-- Log Analysis Form -->
+  <section class="card">
+    <h2>Analyze SSH Authentication Logs</h2>
+    {% if error %}
+      <div class="flash error" style="margin-bottom: 14px;">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('analyze') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="grid-2">
+        <div>
+          <label for="log_text">Paste auth.log content</label>
+          <textarea id="log_text" class="logbox" name="log_text" placeholder="Paste Linux SSH auth.log lines here...">{{ log_text }}</textarea>
+          <div style="margin-top: 12px;">
+            <label for="log_file">Or upload a .log / .txt file (max 5 MB)</label>
+            <input id="log_file" type="file" name="log_file" accept=".log,.txt">
+          </div>
+        </div>
+        <div>
+          <div style="display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr));">
+            <div>
+              <label for="ip_failure_threshold">Brute-Force MEDIUM</label>
+              <input id="ip_failure_threshold" type="number" min="1" name="ip_failure_threshold" value="{{ form_values.ip_failure_threshold }}">
+            </div>
+            <div>
+              <label for="brute_force_high_threshold">Brute-Force HIGH</label>
+              <input id="brute_force_high_threshold" type="number" min="1" name="brute_force_high_threshold" value="{{ form_values.brute_force_high_threshold }}">
+            </div>
+            <div>
+              <label for="brute_force_critical_threshold">Brute-Force CRITICAL</label>
+              <input id="brute_force_critical_threshold" type="number" min="1" name="brute_force_critical_threshold" value="{{ form_values.brute_force_critical_threshold }}">
+            </div>
+            <div>
+              <label for="username_spray_threshold">Spray Threshold</label>
+              <input id="username_spray_threshold" type="number" min="1" name="username_spray_threshold" value="{{ form_values.username_spray_threshold }}">
+            </div>
+            <div>
+              <label for="username_failure_threshold">Username Threshold</label>
+              <input id="username_failure_threshold" type="number" min="1" name="username_failure_threshold" value="{{ form_values.username_failure_threshold }}">
+            </div>
+            <div>
+              <label for="success_after_failures_threshold">Success After Fails</label>
+              <input id="success_after_failures_threshold" type="number" min="1" name="success_after_failures_threshold" value="{{ form_values.success_after_failures_threshold }}">
+            </div>
+            <div>
+              <label for="window_seconds">Window (seconds)</label>
+              <input id="window_seconds" type="number" min="1" name="window_seconds" value="{{ form_values.window_seconds }}">
+            </div>
+            <div>
+              <label for="success_window_seconds">Success Window (s)</label>
+              <input id="success_window_seconds" type="number" min="1" name="success_window_seconds" value="{{ form_values.success_window_seconds }}">
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top: 16px;">
+            <button class="btn btn-primary" type="submit">Analyze &amp; Save Alerts</button>
+            <button class="btn btn-secondary" type="submit" name="use_sample" value="1">Load Sample Log</button>
+          </div>
+          <p class="muted" style="margin-top: 10px;">
+            Alerts are deduplicated and stored safely in local SQLite. Existing investigation statuses are preserved.
+          </p>
+        </div>
+      </div>
+    </form>
+
+    {% if analysis_summary %}
+      <div style="margin-top: 20px;">
+        <h3>Latest Analysis Run ({{ analysis_summary.source_name }})</h3>
+        <div class="grid-kpi" style="margin-bottom: 14px;">
+          <div class="kpi"><span>Lines Read</span><strong>{{ analysis_summary.total_lines }}</strong></div>
+          <div class="kpi"><span>Events Parsed</span><strong>{{ analysis_summary.parsed_events }}</strong></div>
+          <div class="kpi"><span>Failed Attempts</span><strong>{{ analysis_summary.failed_attempts }}</strong></div>
+          <div class="kpi"><span>New Alerts Saved</span><strong>{{ analysis_summary.new_alerts }}</strong></div>
+          <div class="kpi"><span>Duplicates Skipped</span><strong>{{ analysis_summary.duplicate_alerts }}</strong></div>
+        </div>
+        <details>
+          <summary style="cursor: pointer; font-weight: 600; margin-bottom: 8px;">View Detailed Text Analyst Report</summary>
+          <pre>{{ analysis_summary.report_text }}</pre>
+        </details>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Recent Security Activity -->
+  <section class="card">
+    <h2>Recent Security Activity</h2>
+    {% if metrics.recent_activity %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Alert</th>
+              <th>Severity</th>
+              <th>Activity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in metrics.recent_activity %}
+              <tr>
+                <td class="mono">{{ item.timestamp }}</td>
+                <td class="mono"><a href="{{ url_for('alert_detail', alert_id=item.alert_id) }}">{{ item.alert_id }}</a></td>
+                <td><span class="badge {{ item.severity }}">{{ item.severity }}</span></td>
+                <td>{{ item.text }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">No activity recorded yet.</div>
+    {% endif %}
+  </section>
+{% endblock %}

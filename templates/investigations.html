@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Investigations &mdash; SOC Dashboard{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px;">
+      <h1 style="margin: 0; font-size: 1.5rem;">Incident Investigations ({{ investigations|length }})</h1>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('export_all_investigations_csv_route') }}">Export All CSV</a>
+    </div>
+
+    <form method="get" action="{{ url_for('investigations_list') }}" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 16px;">
+      <div>
+        <label for="st">Filter by Status</label>
+        <select id="st" name="status">
+          <option value="">All statuses</option>
+          {% for st in status_order %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit">Filter</button>
+      <a class="btn btn-secondary" href="{{ url_for('investigations_list') }}">Reset</a>
+    </form>
+
+    {% if investigations %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Investigation</th>
+              <th>Alert</th>
+              <th>Severity</th>
+              <th>Source IP</th>
+              <th>Analyst</th>
+              <th>Status</th>
+              <th>Notes</th>
+              <th>Updated (UTC)</th>
+              <th>Exports</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in investigations %}
+              <tr>
+                <td class="mono"><a href="{{ url_for('alert_detail', alert_id=inv.alert_id) }}">{{ inv.investigation_id }}</a></td>
+                <td class="mono"><a href="{{ url_for('alert_detail', alert_id=inv.alert_id) }}">{{ inv.alert_id }}</a></td>
+                <td><span class="badge {{ inv.alert.severity }}">{{ inv.alert.severity }}</span></td>
+                <td class="mono">{{ inv.alert.source_ip }}</td>
+                <td>{{ inv.assigned_analyst or 'Unassigned' }}</td>
+                <td><span class="badge {{ inv.status }}">{{ inv.status }}</span></td>
+                <td>{{ inv.notes|length }}</td>
+                <td class="mono">{{ inv.updated_at[:19].replace('T', ' ') }}</td>
+                <td>
+                  <a href="{{ url_for('export_investigation_json_route', inv_id=inv.investigation_id) }}">JSON</a> &middot;
+                  <a href="{{ url_for('export_investigation_csv_route', inv_id=inv.investigation_id) }}">CSV</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">No investigations found. Open an alert from the overview dashboard to start an investigation.</div>
+    {% endif %}
+  </section>
+{% endblock %}
