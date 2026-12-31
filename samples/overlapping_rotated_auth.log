@@ -1,0 +1,4 @@
+2026-04-09T13:31:05Z lab-host sshd[2003]: Failed password for root from 192.0.2.44 port 44550 ssh2
+2026-04-09T13:31:08Z lab-host sshd[2004]: Failed publickey for deploy from 192.0.2.44 port 44551 ssh2
+2026-04-09T13:31:30Z lab-host sshd[2009]: Accepted password for deploy from 192.0.2.44 port 44560 ssh2
+2026-04-09T13:31:35Z lab-host sshd[2010]: Disconnected from invalid user admin 203.0.113.90 port 55001 [preauth]

@@ -1,0 +1,13 @@
+2026-04-09T13:30:00Z lab-host sshd[2001]: Connection from 198.51.100.10 port 51000 on 198.51.100.1 port 22
+2026-04-09T13:30:02+00:00 lab-host sshd[2001]: Accepted publickey for analyst from 198.51.100.10 port 51000 ssh2
+2026-04-09T19:01:00+05:30 lab-host sshd[2002]: Invalid user oracle from 203.0.113.55 port 49123
+2026-04-09T13:31:01Z lab-host sshd[2002]: Failed password for invalid user oracle from 203.0.113.55 port 49123 ssh2
+2026-04-09T13:31:05Z lab-host sshd[2003]: Failed password for root from 192.0.2.44 port 44550 ssh2
+2026-04-09T13:31:05Z lab-host sshd[2003]: Failed password for root from 192.0.2.44 port 44550 ssh2
+2026-04-09T13:31:08Z lab-host sshd[2004]: Failed publickey for deploy from 192.0.2.44 port 44551 ssh2
+2026-04-09T13:31:10Z lab-host sshd[2005]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.99  user=service
+2026-04-09T13:31:15Z lab-host sshd[2005]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.99 user=service
+2026-04-09T13:31:20Z lab-host sshd[2006]: Connection closed by authenticating user guest 203.0.113.77 port 52000 [preauth]
+2026-04-09T13:31:22Z lab-host sshd[2007]: Did not receive identification string from 203.0.113.81 port 41004
+2026-04-09T13:31:25Z lab-host sshd[2008]: Failed password for root from 999.0.0.1 port 44559 ssh2
+This malformed synthetic log line should be recorded as a parse issue.
