@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SSH Brute-Force Detector</title>
+    <style>
+      :root {
+        --bg: #f4efe5;
+        --paper: #fffdf8;
+        --ink: #1f2933;
+        --muted: #66788a;
+        --line: #d6c8ae;
+        --accent: #14532d;
+        --accent-soft: #d7f3df;
+        --warning: #92400e;
+        --warning-soft: #fde7c7;
+        --critical: #991b1b;
+        --critical-soft: #fee2e2;
+        --info: #1d4ed8;
+        --info-soft: #dbeafe;
+        --shadow: 0 16px 40px rgba(41, 37, 36, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top right, #efe4cc, transparent 28%),
+          linear-gradient(180deg, #f8f2e8 0%, #f3ede1 100%);
+      }
+
+      .shell {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 20px 56px;
+      }
+
+      .hero {
+        background: linear-gradient(135deg, #1f4d3a 0%, #2f6b51 100%);
+        color: #f8fafc;
+        border-radius: 24px;
+        padding: 28px;
+        box-shadow: var(--shadow);
+      }
+
+      .hero h1 {
+        margin: 0 0 10px;
+        font-size: clamp(2rem, 4vw, 3rem);
+        line-height: 1.05;
+      }
+
+      .hero p {
+        max-width: 760px;
+        margin: 0;
+        color: rgba(248, 250, 252, 0.92);
+        font-size: 1.05rem;
+      }
+
+      .layout {
+        display: grid;
+        gap: 24px;
+        margin-top: 24px;
+      }
+
+      .panel {
+        background: var(--paper);
+        border: 1px solid rgba(122, 97, 63, 0.16);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
+      }
+
+      .panel-body {
+        padding: 22px;
+      }
+
+      .panel h2,
+      .panel h3 {
+        margin-top: 0;
+      }
+
+      .input-grid {
+        display: grid;
+        gap: 24px;
+      }
+
+      @media (min-width: 960px) {
+        .input-grid {
+          grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.9fr);
+        }
+
+        .summary-grid,
+        .charts-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .field-group {
+        margin-bottom: 16px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 700;
+      }
+
+      input[type="text"],
+      input[type="number"],
+      input[type="file"],
+      textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        background: #fffefb;
+        color: var(--ink);
+        font: inherit;
+      }
+
+      textarea {
+        min-height: 360px;
+        resize: vertical;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 0.95rem;
+        line-height: 1.45;
+      }
+
+      .controls-grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .controls-grid .field-group:last-child {
+        grid-column: 1 / -1;
+      }
+
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .primary {
+        background: #174b35;
+        color: #f8fafc;
+      }
+
+      .secondary {
+        background: #e8dcc8;
+        color: #3b3024;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+
+      .error {
+        border-left: 5px solid #b91c1c;
+        background: #fff0f0;
+        color: #7f1d1d;
+        padding: 14px 16px;
+        border-radius: 14px;
+      }
+
+      .summary-grid,
+      .charts-grid,
+      .finding-grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .stat-card {
+        padding: 18px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #fffaf2 0%, #f9f0df 100%);
+        border: 1px solid rgba(123, 97, 63, 0.12);
+      }
+
+      .stat-card span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.88rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .stat-card strong {
+        display: block;
+        margin-top: 8px;
+        font-size: 2rem;
+      }
+
+      .finding-card {
+        border: 1px solid rgba(122, 97, 63, 0.16);
+        border-radius: 18px;
+        padding: 18px;
+        background: #fffefb;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .badge.warning {
+        color: var(--warning);
+        background: var(--warning-soft);
+      }
+
+      .badge.critical {
+        color: var(--critical);
+        background: var(--critical-soft);
+      }
+
+      .badge.info {
+        color: var(--info);
+        background: var(--info-soft);
+      }
+
+      .finding-meta {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .chart-card {
+        padding: 18px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #fffefb 0%, #fbf4e7 100%);
+        border: 1px solid rgba(122, 97, 63, 0.16);
+      }
+
+      .bar-row {
+        margin-bottom: 12px;
+      }
+
+      .bar-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 6px;
+        font-size: 0.94rem;
+      }
+
+      .bar-track {
+        height: 12px;
+        border-radius: 999px;
+        background: #eadfcf;
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #28614a 0%, #67b48a 100%);
+      }
+
+      pre {
+        margin: 0;
+        padding: 16px;
+        overflow-x: auto;
+        border-radius: 18px;
+        background: #1f2933;
+        color: #edf2f7;
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
+
+      .empty {
+        padding: 18px;
+        border-radius: 18px;
+        background: #f7f1e5;
+        color: #5b4a36;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <section class="hero">
+        <h1>SSH Brute-Force Detector</h1>
+        <p>
+          Paste Linux auth logs or upload an <code>auth.log</code> file to detect
+          repeated SSH failures, username spraying, and successful logins after
+          a burst of failed attempts. This browser version is designed to run
+          cleanly on Replit.
+        </p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-body">
+          <h2>Analyze a log</h2>
+          <form method="post" enctype="multipart/form-data" class="input-grid">
+            <div>
+              <div class="field-group">
+                <label for="log_text">Auth log text</label>
+                <textarea id="log_text" name="log_text" placeholder="Paste SSH auth.log content here">{{ log_text }}</textarea>
+              </div>
+              <p class="hint">
+                Tip: for a quick demo, click <strong>Load sample log</strong> to
+                use the included lab file.
+              </p>
+            </div>
+
+            <div>
+              <div class="field-group">
+                <label for="log_file">Upload log file</label>
+                <input id="log_file" name="log_file" type="file" accept=".log,.txt">
+              </div>
+
+              <div class="controls-grid">
+                <div class="field-group">
+                  <label for="ip_failure_threshold">IP failure threshold</label>
+                  <input id="ip_failure_threshold" name="ip_failure_threshold" type="number" min="1" value="{{ form_values.ip_failure_threshold }}">
+                </div>
+                <div class="field-group">
+                  <label for="username_failure_threshold">Username failure threshold</label>
+                  <input id="username_failure_threshold" name="username_failure_threshold" type="number" min="1" value="{{ form_values.username_failure_threshold }}">
+                </div>
+                <div class="field-group">
+                  <label for="username_spray_threshold">Username spray threshold</label>
+                  <input id="username_spray_threshold" name="username_spray_threshold" type="number" min="1" value="{{ form_values.username_spray_threshold }}">
+                </div>
+                <div class="field-group">
+                  <label for="success_after_failures_threshold">Success-after-failures threshold</label>
+                  <input id="success_after_failures_threshold" name="success_after_failures_threshold" type="number" min="1" value="{{ form_values.success_after_failures_threshold }}">
+                </div>
+                <div class="field-group">
+                  <label for="window_seconds">Detection window (seconds)</label>
+                  <input id="window_seconds" name="window_seconds" type="number" min="1" value="{{ form_values.window_seconds }}">
+                </div>
+                <div class="field-group">
+                  <label for="success_window_seconds">Success window (seconds)</label>
+                  <input id="success_window_seconds" name="success_window_seconds" type="number" min="1" value="{{ form_values.success_window_seconds }}">
+                </div>
+                <div class="field-group">
+                  <label for="top_users">Top usernames to show</label>
+                  <input id="top_users" name="top_users" type="number" min="1" value="{{ form_values.top_users }}">
+                </div>
+              </div>
+
+              <div class="button-row">
+                <button class="primary" type="submit">Analyze log</button>
+                <button class="secondary" type="submit" name="use_sample" value="1">Load sample log</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      {% if error %}
+        <section class="panel">
+          <div class="panel-body">
+            <div class="error">{{ error }}</div>
+          </div>
+        </section>
+      {% endif %}
+
+      {% if results %}
+        <section class="layout">
+          <section class="panel">
+            <div class="panel-body">
+              <h2>Detection summary</h2>
+              <p class="hint">
+                Source: <strong>{{ results.result.log_path }}</strong>
+              </p>
+              <div class="summary-grid">
+                <article class="stat-card">
+                  <span>Failed attempts</span>
+                  <strong>{{ results.result.total_failed }}</strong>
+                </article>
+                <article class="stat-card">
+                  <span>Successful logins</span>
+                  <strong>{{ results.result.total_successful }}</strong>
+                </article>
+                <article class="stat-card">
+                  <span>Parsed SSH events</span>
+                  <strong>{{ results.result.parsed_events }}</strong>
+                </article>
+                <article class="stat-card">
+                  <span>Detection findings</span>
+                  <strong>{{ results.findings|length }}</strong>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-body">
+              <h2>Findings</h2>
+              {% if results.findings %}
+                <div class="finding-grid">
+                  {% for finding in results.findings %}
+                    <article class="finding-card">
+                      <div class="badge {{ finding.severity }}">{{ finding.severity }}</div>
+                      <h3>{{ finding.rule_id }}</h3>
+                      <p>{{ finding.reason }}</p>
+                      <div class="finding-meta">
+                        <div><strong>Source IP:</strong> {{ finding.source_ip }}</div>
+                        <div><strong>Failed attempts:</strong> {{ finding.failed_attempts }}</div>
+                        <div><strong>Usernames:</strong> {{ finding.usernames }}</div>
+                        <div><strong>First seen:</strong> {{ finding.first_seen }}</div>
+                        <div><strong>Last seen:</strong> {{ finding.last_seen }}</div>
+                        {% if finding.successful_username %}
+                          <div><strong>Successful username:</strong> {{ finding.successful_username }}</div>
+                        {% endif %}
+                        {% if finding.success_time %}
+                          <div><strong>Success time:</strong> {{ finding.success_time }}</div>
+                        {% endif %}
+                      </div>
+                    </article>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="empty">
+                  No likely brute-force activity was detected with the current thresholds.
+                </div>
+              {% endif %}
+            </div>
+          </section>
+
+          <section class="charts-grid">
+            <section class="panel">
+              <div class="panel-body chart-card">
+                <h2>Top attacker IPs</h2>
+                {% if results.top_ip_chart %}
+                  {% for row in results.top_ip_chart %}
+                    <div class="bar-row">
+                      <div class="bar-header">
+                        <span>{{ row.label }}</span>
+                        <strong>{{ row.count }}</strong>
+                      </div>
+                      <div class="bar-track">
+                        <div class="bar-fill" style="width: {{ row.percent }}%"></div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  <div class="empty">No failed SSH source IPs found.</div>
+                {% endif %}
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-body chart-card">
+                <h2>Most targeted usernames</h2>
+                {% if results.top_user_chart %}
+                  {% for row in results.top_user_chart %}
+                    <div class="bar-row">
+                      <div class="bar-header">
+                        <span>{{ row.label }}</span>
+                        <strong>{{ row.count }}</strong>
+                      </div>
+                      <div class="bar-track">
+                        <div class="bar-fill" style="width: {{ row.percent }}%"></div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  <div class="empty">No targeted usernames found.</div>
+                {% endif %}
+              </div>
+            </section>
+          </section>
+
+          <section class="panel">
+            <div class="panel-body">
+              <h2>Analyst report</h2>
+              <pre>{{ results.report_text }}</pre>
+            </div>
+          </section>
+        </section>
+      {% endif %}
+    </main>
+  </body>
+</html>
