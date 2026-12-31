@@ -169,7 +169,7 @@ flowchart LR
 
 # 🛡️ Threat Detection Capabilities
 
-All thresholds are configurable via [`DetectionConfig`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/models.py) and default to a **5-minute (`300s`) sliding window**.
+All thresholds are configurable via [`DetectionConfig`](ssh_analyzer/models.py) and default to a **5-minute (`300s`) sliding window**.
 
 | Rule ID | Behavior Detected | Default Threshold | Severity Logic |
 | --- | --- | --- | --- |
@@ -193,7 +193,7 @@ All thresholds are configurable via [`DetectionConfig`](file:///home/vivek/Downl
 
 # 📊 Transparent Risk Scoring Methodology
 
-Implemented in [`ssh_analyzer/scoring.py`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/scoring.py). Scoring is **100% deterministic**: identical findings always yield identical scores and breakdowns.
+Implemented in [`ssh_analyzer/scoring.py`](ssh_analyzer/scoring.py). Scoring is **100% deterministic**: identical findings always yield identical scores and breakdowns.
 
 ### Formula
 
@@ -235,7 +235,7 @@ When `ssh_brute_force` and `password_spraying` trigger on the **same** 5 events,
 
 # 🎯 MITRE ATT&CK Mapping
 
-Implemented conservatively in [`ssh_analyzer/mitre.py`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/mitre.py). Techniques are **never** assigned blindly without supporting log evidence.
+Implemented conservatively in [`ssh_analyzer/mitre.py`](ssh_analyzer/mitre.py). Techniques are **never** assigned blindly without supporting log evidence.
 
 | Technique ID | Technique Name | Tactic | Assigned Only When |
 | --- | --- | --- | --- |
@@ -248,7 +248,7 @@ Implemented conservatively in [`ssh_analyzer/mitre.py`](file:///home/vivek/Downl
 
 # 🗄️ SQLite Database Design
 
-Built with Python's standard `sqlite3` module ([`ssh_analyzer/database.py`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/database.py)) with `PRAGMA foreign_keys = ON`, parameterized queries, `CHECK` constraints, `UNIQUE` dedup rules, and atomic transaction rollbacks.
+Built with Python's standard `sqlite3` module ([`ssh_analyzer/database.py`](ssh_analyzer/database.py)) with `PRAGMA foreign_keys = ON`, parameterized queries, `CHECK` constraints, `UNIQUE` dedup rules, and atomic transaction rollbacks.
 
 ```mermaid
 erDiagram
