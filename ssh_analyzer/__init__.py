@@ -26,6 +26,14 @@ from ssh_analyzer.alerts import (
     validate_alert,
     validate_status,
 )
+from ssh_analyzer.database import (
+    INVESTIGATION_CSV_COLUMNS,
+    SCHEMA_SQL,
+    InvestigationNote,
+    InvestigationRecord,
+    InvestigationStore,
+    StatusHistoryEntry,
+)
 from ssh_analyzer.detector import (
     brute_force_severity,
     detect_brute_force,
@@ -121,6 +129,10 @@ __all__ = [
     "EVENT_FAILED_PASSWORD",
     "EVENT_INVALID_USER",
     "FAILURE_EVENT_TYPES",
+    "INVESTIGATION_CSV_COLUMNS",
+    "InvestigationNote",
+    "InvestigationRecord",
+    "InvestigationStore",
     "IpRiskSummary",
     "MitreMapping",
     "ParseIssue",
@@ -132,6 +144,7 @@ __all__ = [
     "RULE_REPEATED_USERNAME",
     "RULE_SUCCESS_AFTER_FAILURES",
     "RiskScore",
+    "SCHEMA_SQL",
     "SEVERITY_BANDS",
     "SEVERITY_BONUS_POINTS",
     "SEVERITY_CRITICAL",
@@ -141,6 +154,7 @@ __all__ = [
     "SUCCESS_EVENT_TYPES",
     "SUPPORTED_TECHNIQUES",
     "ScoreFactor",
+    "StatusHistoryEntry",
     "TECHNIQUE_T1078",
     "TECHNIQUE_T1110",
     "TECHNIQUE_T1110_001",

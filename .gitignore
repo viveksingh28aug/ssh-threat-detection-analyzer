@@ -6,3 +6,6 @@ htmlcov/
 .venv/
 venv/
 alerts.log
+*.db
+*.sqlite
+*.sqlite3
