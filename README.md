@@ -1,284 +1,455 @@
-# SSH Brute-Force Detection Lab
+# 🛡️ Python SSH Threat Detection & Log Analyzer
 
-## Project Overview
+## 🧠 End-to-End SOC Analyst & Detection Engineering Project
 
-This project is a Python-based SSH brute-force detection tool built for a cybersecurity lab. It parses Linux authentication logs, identifies suspicious SSH login behavior, and produces analyst-friendly output in text, JSON, or CSV format.
+### Turning Raw Linux SSH Authentication Logs into Risk-Scored Alerts, MITRE ATT&CK Mappings & Actionable Incident Investigations
 
-The goal of this project is to demonstrate practical entry-level SOC and detection engineering skills:
+⭐ If you enjoy **Cybersecurity, Blue Team, SOC Operations, Detection Engineering, and Python Security Automation**, consider starring this repository.
 
-- Parsing semi-structured Linux auth logs.
-- Converting raw log lines into structured authentication events.
-- Applying explainable detection logic with configurable thresholds.
-- Detecting brute-force behavior within realistic time windows.
-- Producing clear alert context for analyst triage.
-- Writing unit tests for parsing and detection logic.
+**Python 3.12+ | Flask | SQLite | Pytest | MITRE ATT&CK | Detection Engineering | SOC Triage**
 
-The detector is intentionally lightweight and uses only the Python standard library at runtime. `pytest` is included for local testing.
+> **⚠️ Educational Disclaimer:** This project is built strictly for **defensive security learning, authorized home-lab testing, and SOC Analyst portfolio demonstration**. It contains **no offensive scanning, exploitation, or brute-force execution tools**. All sample datasets use fake usernames and RFC 5737 documentation IP ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`). Never run authentication testing against systems you do not own or have explicit permission to assess.
 
-## Lab Architecture
+---
 
-The project was designed around a simple home-lab workflow:
+# 📌 About This Project
+
+**Python SSH Threat Detection & Log Analyzer** is a local, defensive security platform designed to mirror the real workflow of a **SOC Analyst L1 / Detection Engineer**.
+
+Starting from raw Linux SSH authentication logs (`/var/log/auth.log` or uploaded exports), the tool parses and validates every line, identifies suspicious behavior inside configurable time windows, computes a transparent `0–100` risk score, maps findings conservatively to **MITRE ATT&CK**, persists incidents in **SQLite**, and presents everything inside a **zero-CDN, localhost-only SOC dashboard**.
+
+The project implements the full defensive detection pipeline:
+
+✅ Strict Linux OpenSSH & PAM log parsing with UTC normalization & IPv4 validation (`ipaddress`)
+
+✅ Multi-file log ingestion with overlap-safe duplicate event handling
+
+✅ Time-windowed threat detection (brute-force escalation, password spraying, username guessing, invalid users, compromise correlation)
+
+✅ Transparent, deterministic `0–100` risk-scoring engine with anti-double-counting protection
+
+✅ Structured alert lifecycle (`NEW`, `INVESTIGATING`, `RESOLVED`, `FALSE_POSITIVE`) with analyst recommendations
+
+✅ Safe JSON & RFC-4180 CSV exports protected against **CSV formula injection (CWE-1236)**
+
+✅ Conservative, evidence-based **MITRE ATT&CK** mapping (`T1110`, `T1110.001`, `T1110.003`, `T1078`)
+
+✅ SQLite-backed incident investigation workflow (analyst assignment, timestamped notes, conclusions & full status audit trail)
+
+✅ Offline local Flask SOC dashboard with inline SVG analytics, CSRF protection & security headers
+
+✅ **135 passing pytest tests** covering unit, boundary, edge-case, negative & security scenarios
+
+---
+
+# 📸 Project Screenshots
+
+## 🖥️ SOC Dashboard Overview
+
+Real-time local overview displaying KPI summary cards, inline SVG severity distribution donut chart, UTC incident timeline, peak-deduplicated attacker IPs, most targeted usernames, rule distribution, multi-criteria filters, and log upload/analysis controls — with **zero external CDNs**.
+
+![SOC Dashboard Overview](docs/screenshots/dashboard_overview.png)
+
+---
+
+## 🔍 Alert Detail, Risk Breakdown & MITRE ATT&CK Workbench
+
+Investigation view showing the exact `0–100` risk-score calculation, conservative MITRE ATT&CK mappings with confidence and rationale, recommended SOC L1 actions, preserved raw log evidence, and SQLite-backed investigation actions.
+
+![Alert Detail and Investigation Workbench](docs/screenshots/alert_detail.png)
+
+---
+
+## 🚀 Getting Started
+
+No Docker, cloud account, paid API, or external database required.
+
+### 1. Clone the Repository
+
+```bash
+git clone <your-repo-url>
+cd Bruteforce-detection-lab-main
+```
+
+### 2. Create and Activate a Virtual Environment
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install Lightweight Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Run the Automated Test Suite
+
+```bash
+python -m pytest -v
+```
+
+### 5. Launch the Local SOC Dashboard
+
+```bash
+python app.py
+```
+
+Open:
 
 ```text
-+------------------+        SSH traffic        +----------------------+
-| Test workstation | -------------------------> | Ubuntu lab VM        |
-| or Kali lab VM   |                            | OpenSSH server       |
-+------------------+                            +----------------------+
-                                                           |
-                                                           | writes auth events
-                                                           v
-                                                  /var/log/auth.log
-                                                           |
-                                                           | parsed by
-                                                           v
-                                                detect_bruteforce.py
+http://127.0.0.1:5000
 ```
 
-Recommended lab components:
+> By default, the app binds strictly to **`127.0.0.1`** (localhost only) with `debug=False`. Click **Load Sample Log** to analyze the included synthetic SSH logs immediately.
 
-- Ubuntu VM running OpenSSH Server as the monitored host.
-- Separate testing host or VM to generate controlled SSH login attempts.
-- `detect_bruteforce.py` running against `/var/log/auth.log` or an exported sample log.
-- Optional `alerts.log` file for writing alert messages separately from the report output.
+### 6. Run the Backward-Compatible CLI Detector
 
-The included `sample_auth.log` uses fake usernames and documentation IP ranges, so it is safe to commit publicly.
+```bash
+# Human-readable analyst report
+python detect_bruteforce.py --log-file sample_auth.log --verbose
 
-## Repository Structure
+# JSON report (structured for SIEM ingestion)
+python detect_bruteforce.py --log-file sample_auth.log --output-format json
+
+# CSV report (formula-injection protected)
+python detect_bruteforce.py --log-file sample_auth.log --output-format csv
+```
+
+---
+
+# 📊 Project Snapshot
+
+| Metric | Value |
+| --- | --- |
+| Primary Language | Python (`3.12+` compatible; tested on `3.14.4`) |
+| Runtime Dependencies | `Flask 3.1.3` (dashboard), Python stdlib (parser/detector/scorer/MITRE/SQLite) |
+| Test Framework | `pytest 9.2.0` — **135 passed, 0 failed** |
+| Detection Rules | `5` configurable time-windowed rules |
+| Risk Scoring | Deterministic `0–100` formula (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) |
+| MITRE ATT&CK Coverage | `T1110`, `T1110.001`, `T1110.003`, `T1078` (evidence-gated) |
+| Persistence | Built-in **SQLite** (`6` normalized tables, `8` indexes, foreign keys ON) |
+| Security Controls | CSRF, XSS autoescape, parameterized SQL, CWE-1236 CSV protection, CSP, localhost default |
+| External CDNs / Cloud | `0` (100% offline local execution) |
+
+---
+
+# 🚨 Problem Statement
+
+Linux servers exposed to networks constantly receive automated SSH login probes and credential-stuffing traffic.
+
+Without structured detection and triage tooling:
+
+- Raw `auth.log` lines are noisy, inconsistent, and difficult to review manually.
+- Malformed lines, timezone differences, and rotated log overlaps corrupt naive counts.
+- Simple threshold counters under-report large bursts or flood analysts with duplicate alerts.
+- Analysts lack a single place to inspect raw evidence, track notes, assign ownership, and record incident conclusions.
+
+This project solves those challenges with a modular, transparent, beginner-friendly defensive pipeline where **every alert explains exactly *why* it fired and *how* its score was calculated**.
+
+---
+
+# 🏗️ Architecture Diagram
+
+```mermaid
+flowchart LR
+    A["Linux SSH Auth Logs<br/>(sample_auth.log / .log / .txt / pasted text)"] --> B["Phase 2: Parser<br/>(ssh_analyzer/parser.py)<br/>UTC + IPv4 + Dedup + Raw Evidence"]
+    B --> C["Phase 3: Detection Engine<br/>(ssh_analyzer/detector.py)<br/>5 Time-Windowed Rules"]
+    C --> D["Phase 4: Risk Scoring<br/>(ssh_analyzer/scoring.py)<br/>0-100 Formula + Overlap Guard"]
+    D --> E["Phase 5: Alert Manager<br/>(ssh_analyzer/alerts.py)<br/>Alert ID + Status + Safe Exports"]
+    E --> F["Phase 6: MITRE Mapper<br/>(ssh_analyzer/mitre.py)<br/>T1110 / .001 / .003 / T1078"]
+    E --> G["Phase 7: SQLite Store<br/>(ssh_analyzer/database.py)<br/>6 Tables + Audit Trail"]
+    F --> G
+    G --> H["Phase 8: Local SOC Dashboard<br/>(app.py + inline SVG)<br/>http://127.0.0.1:5000"]
+    H --> I["JSON & Formula-Safe CSV<br/>Investigation Reports"]
+```
+
+---
+
+# 🛡️ Threat Detection Capabilities
+
+All thresholds are configurable via [`DetectionConfig`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/models.py) and default to a **5-minute (`300s`) sliding window**.
+
+| Rule ID | Behavior Detected | Default Threshold | Severity Logic |
+| --- | --- | --- | --- |
+| `ssh_brute_force` | Repeated failed SSH logins from one source IP using a peak two-pointer sliding window (fixes burst under-counting) | `5` / `10` / `20` failures in `300s` | `5–9`: **MEDIUM**, `10–19`: **HIGH**, `20+`: **CRITICAL** |
+| `password_spraying` | Single IP attempting multiple distinct known usernames (ignores `"unknown"` placeholders) | `3` distinct usernames in `300s` | **MEDIUM** (`3–8`), **HIGH** (`9+`) |
+| `repeated_failures_for_username` | Focused password guessing against one specific account from one IP | `5` failures on 1 user in `300s` | Escalates with brute-force tiers |
+| `success_after_failures` | Successful SSH login chronologically preceded by repeated failures from the same IP | `5` failures within `300s` before success | **CRITICAL** (never flags login *before* failures) |
+| `repeated_invalid_users` | Repeated attempts targeting non-existent usernames (collapses paired OpenSSH `Invalid user` + `Failed password` lines so 1 attempt counts once) | `3` invalid-user attempts in `300s` | **MEDIUM** (`3–9`), **HIGH** (`10+`) |
+
+### Log Formats Supported (`ssh_analyzer/parser.py`)
+- `Failed password / publickey / keyboard-interactive/pam for [invalid user] <user> from <ip> port <port>`
+- `Accepted <method> for <user> from <ip> port <port>`
+- Standalone `Invalid user <user> from <ip> port <port>`
+- `PAM <N> more authentication failures; ... rhost=<ip> [user=<user>]`
+- Single `authentication failure; ... rhost=<ip> [user=<user>]`
+- `Disconnected from / Connection closed by / Connection reset by (invalid|authenticating) user ...`
+- `Connection from <ip>` and `Did not receive identification string from <ip>`
+- Both **ISO-8601** (with timezone offsets normalized to UTC) and classic **syslog** timestamps (leap-year validated)
+
+---
+
+# 📊 Transparent Risk Scoring Methodology
+
+Implemented in [`ssh_analyzer/scoring.py`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/scoring.py). Scoring is **100% deterministic**: identical findings always yield identical scores and breakdowns.
+
+### Formula
 
 ```text
-.
-├── README.md
-├── app.py
-├── detect_bruteforce.py
-├── findings.md
-├── main.py
-├── requirements.txt
-├── sample_auth.log
-├── templates
-│   └── index.html
-└── tests
-    ├── test_detect_bruteforce.py
-    └── test_web_app.py
+raw_score = base_score
+          + failed_attempts_points     (0–25)
+          + rule_severity_points       (0–15)
+          + username_spread_points     (0–10)
+          + success_after_failures     (0 or 15)
+          + evidence_strength_points   (0–10)
+
+final_score = clamp(raw_score, 0, 100)
 ```
 
-## Quick Start
+### Severity Bands
 
-Run the detector against the included sample log:
+| Band | Risk Score Range |
+| --- | --- |
+| **LOW** | `0 – 24` |
+| **MEDIUM** | `25 – 49` |
+| **HIGH** | `50 – 74` |
+| **CRITICAL** | `75 – 100` |
 
-```bash
-python3 detect_bruteforce.py --log-file sample_auth.log
-```
+### Scoring Factors
 
-Install test dependencies:
-
-```bash
-python3 -m pip install -r requirements.txt
-```
-
-Run unit tests:
-
-```bash
-python3 -m pytest -q
-```
-
-Show all CLI options:
-
-```bash
-python3 detect_bruteforce.py --help
-```
-
-Run the browser app locally:
-
-```bash
-python3 -m pip install -r requirements.txt
-python3 app.py
-```
-
-Then open `http://127.0.0.1:5000`.
-
-## Run in Replit
-
-This project also includes a browser-friendly Flask interface so it can run cleanly on Replit.
-
-1. Create a new Replit app from this folder or import the repository into Replit.
-2. Make sure `requirements.txt` is installed.
-3. Set the run command to:
-
-```bash
-python3 main.py
-```
-
-4. Click `Run`.
-5. In the browser app, either:
-   - paste SSH auth log lines into the text box,
-   - upload an `auth.log` file, or
-   - click `Load sample log` to demo the project instantly.
-
-The Replit browser view will show:
-
-- summary counts for failed attempts, successful logins, parsed events, and detections
-- finding cards for repeated failures, username spraying, or success after failures
-- simple browser charts for top attacker IPs and most targeted usernames
-- the full analyst report generated from the same detection engine as the CLI
-
-## Attack Simulation Steps
-
-Only run attack simulation in a lab environment you own or are explicitly authorized to test.
-
-1. Set up an Ubuntu VM and install OpenSSH Server.
-
-```bash
-sudo apt update
-sudo apt install openssh-server
-sudo systemctl enable --now ssh
-```
-
-2. Confirm SSH authentication events are being written.
-
-```bash
-sudo tail -f /var/log/auth.log
-```
-
-3. From a separate authorized lab machine, generate controlled failed SSH logins. For example, use a small test username list and password list against the lab VM only.
-
-```bash
-hydra -L users.txt -P passwords.txt ssh://<lab-vm-ip>
-```
-
-4. Run the detector against the Ubuntu auth log.
-
-```bash
-sudo python3 detect_bruteforce.py --log-file /var/log/auth.log --threshold 5
-```
-
-5. For real-time monitoring, use follow mode.
-
-```bash
-sudo python3 detect_bruteforce.py --log-file /var/log/auth.log --follow
-```
-
-6. For a safe GitHub demo without generating traffic, use the included sample log.
-
-```bash
-python3 detect_bruteforce.py --log-file sample_auth.log
-```
-
-## Detection Logic Summary
-
-The script parses supported SSH authentication log lines into structured events with:
-
-- Timestamp.
-- Username.
-- Source IP.
-- Event type, such as failure or success.
-- Weighted count for PAM summary messages.
-
-It then applies four detection rules:
-
-| Rule ID | What It Detects | Default Logic |
+| Factor | Max Points | Calculation |
 | --- | --- | --- |
-| `repeated_failures_from_ip` | One IP repeatedly failing SSH logins. | 5 failures from one IP within 300 seconds |
-| `repeated_failures_for_username` | One IP repeatedly targeting the same username. | 5 failures for one username within 300 seconds |
-| `multiple_usernames_from_ip` | One IP trying several usernames. | 3 distinct usernames from one IP within 300 seconds |
-| `success_after_many_failures` | Possible account compromise after guessing. | Successful login after 5 recent failures from the same IP |
+| **Rule Base Score** | `15 – 40` | `success_after_failures=40`, `ssh_brute_force=25`, `password_spraying=22`, `repeated_failures_for_username=20`, `repeated_invalid_users=15` |
+| **Failed Attempts** | `25` | `0 → 0`, `1–4 → 5`, `5–9 → 10`, `10–19 → 18`, `20+ → 25` |
+| **Rule Severity** | `15` | `LOW → 0`, `MEDIUM → 5`, `HIGH → 10`, `CRITICAL → 15` |
+| **Username Spread** | `10` | `0–1 → 0`, `2 → 3`, `3–4 → 6`, `5+ → 10` |
+| **Success After Failures** | `15` | `+15` only when a correlated successful login followed `>= 1` failure |
+| **Evidence Strength** | `10` | `+2` raw log preserved, `+2` file/line traceable, `+2` SHA-256 fingerprinted, `+1` to `+4` event count |
 
-This time-window approach is more useful than counting failures across the entire file. Five failures in 30 seconds is a stronger signal than five failures spread across several weeks.
+### Anti-Double-Counting Protection
+When `ssh_brute_force` and `password_spraying` trigger on the **same** 5 events, secondary alerts receive a `0`-point `correlation_check` note instead of stacking points. Aggregate IP summaries start at the **peak single finding score** and only add `+2` per genuinely **non-overlapping** evidence event (capped at `+10`).
 
-## Output Formats
+---
 
-Text output is intended for quick analyst review:
+# 🎯 MITRE ATT&CK Mapping
 
-```bash
-python3 detect_bruteforce.py --log-file sample_auth.log --output-format text
+Implemented conservatively in [`ssh_analyzer/mitre.py`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/mitre.py). Techniques are **never** assigned blindly without supporting log evidence.
+
+| Technique ID | Technique Name | Tactic | Assigned Only When |
+| --- | --- | --- | --- |
+| **`T1110`** | Brute Force | Credential Access | `>= 5` failures with failure evidence (or `>= 3` invalid-user attempts at `LOW` confidence) |
+| **`T1110.001`** | Password Guessing | Credential Access | Repeated failures (`>= 3` / `>= 5`) targeting **one specific known account** |
+| **`T1110.003`** | Password Spraying | Credential Access | Failures spanning **`>= 3` distinct known usernames** from one IP (excludes `"unknown"` & invalid-user scans) |
+| **`T1078`** | Valid Accounts | Initial Access | `success_after_failures` has **`>= 3` preceding failures**, failure evidence, **and** an `accepted_login` evidence line — a normal login alone is **never** labeled `T1078` |
+
+---
+
+# 🗄️ SQLite Database Design
+
+Built with Python's standard `sqlite3` module ([`ssh_analyzer/database.py`](file:///home/vivek/Downloads/Cyber/Bruteforce-detection-lab-main/ssh_analyzer/database.py)) with `PRAGMA foreign_keys = ON`, parameterized queries, `CHECK` constraints, `UNIQUE` dedup rules, and atomic transaction rollbacks.
+
+```mermaid
+erDiagram
+    alerts ||--o{ alert_evidence : has
+    alerts ||--o{ mitre_mappings : maps_to
+    alerts ||--o| investigations : tracked_by
+    investigations ||--o{ investigation_notes : contains
+    investigations ||--o{ investigation_status_history : logs
 ```
 
-JSON output is structured for SIEM-style ingestion:
+| Table | Purpose |
+| --- | --- |
+| `alerts` | Core alert metadata, risk score (`0–100`), severity, lifecycle status |
+| `alert_evidence` | Deduplicated supporting log lines (`source_file` stripped to basename) |
+| `mitre_mappings` | Validated ATT&CK technique assignments, confidence & rationale |
+| `investigations` | 1:1 incident ticket linked to an alert, assigned analyst, conclusion, `closed_at` |
+| `investigation_notes` | Timestamped UTC analyst investigation notes |
+| `investigation_status_history` | Complete audit trail of every status transition (`old → new`, actor, reason) |
 
-```bash
-python3 detect_bruteforce.py --log-file sample_auth.log --output-format json
-```
+---
 
-CSV output is designed for Excel or spreadsheet review:
+# 🛠️ Technology Stack
 
-```bash
-python3 detect_bruteforce.py --log-file sample_auth.log --output-format csv
-```
+- **Language:** Python 3.12+ (tested on Python `3.14.4`)
+- **Web Framework:** Flask `3.1.3` (localhost-only, zero external CDNs)
+- **Database:** SQLite (Python built-in `sqlite3`)
+- **Visualization:** Pure inline SVG donut & timeline charts + responsive CSS bars
+- **Testing:** `pytest 9.2.0`
+- **Core Libraries:** Python stdlib (`re`, `ipaddress`, `hashlib`, `datetime`, `csv`, `json`, `hmac`, `secrets`, `dataclasses`, `sqlite3`)
 
-## Sample Output
+---
 
-Example text output from `sample_auth.log`:
+# 📁 Project Structure
 
 ```text
-============================================================
-SSH BRUTE-FORCE DETECTION REPORT
-============================================================
-Log file: sample_auth.log
-Total failed SSH login attempts: 9
-Total successful SSH logins: 2
-Detection window: 300 seconds
-Success-after-failures window: 300 seconds
-
-Thresholds:
-- Repeated failures from IP: 5
-- Repeated failures for username: 5
-- Distinct usernames from IP: 3
-- Success after failures: 5
-
-Alerts:
-- [WARNING] SSH brute-force activity from 192.0.2.44: this IP attempted 3 distinct usernames within 300 seconds; failed_attempts=3; usernames=admin, root, test; first_seen=2026-04-09 13:32:00; last_seen=2026-04-09 13:32:09
-- [WARNING] SSH brute-force activity from 192.0.2.44: 5 failed logins from this IP within 300 seconds; failed_attempts=5; usernames=admin, backup, root, test, ubuntu; first_seen=2026-04-09 13:32:00; last_seen=2026-04-09 13:32:19
-- [CRITICAL] SSH brute-force activity from 192.0.2.44: successful login for 'ubuntu' after 5 failures from this IP within 300 seconds; failed_attempts=5; usernames=admin, backup, root, test, ubuntu; first_seen=2026-04-09 13:32:00; last_seen=2026-04-09 13:32:19
+Bruteforce-detection-lab-main/
+├── ssh_analyzer/
+│   ├── __init__.py          # Public package exports
+│   ├── models.py            # AuthEvent, ParseResult, DetectionConfig, DetectionFinding
+│   ├── parser.py            # Validated SSH/PAM parser, UTC normalization & dedup
+│   ├── detector.py          # 5 configurable time-windowed threat detection rules
+│   ├── scoring.py           # Deterministic 0-100 risk-scoring engine
+│   ├── alerts.py            # Alert model, playbooks & formula-safe JSON/CSV exports
+│   ├── mitre.py             # Conservative evidence-based MITRE ATT&CK mapper
+│   └── database.py          # SQLite persistence, audit history & report exports
+├── templates/
+│   ├── base.html            # Shared offline SOC dashboard layout
+│   ├── index.html           # KPIs, inline SVG charts, filters & log analyzer
+│   ├── alert_detail.html    # Score breakdown, MITRE cards, evidence & investigation UI
+│   ├── investigations.html  # Investigation queue & status filter
+│   └── error.html           # Safe error pages (no stack traces)
+├── samples/
+│   ├── mixed_ssh_auth.log           # Synthetic multi-format log (RFC 5737 IPs)
+│   └── overlapping_rotated_auth.log # Synthetic rotated overlap log
+├── docs/screenshots/
+│   ├── dashboard_overview.png
+│   └── alert_detail.png
+├── tests/
+│   ├── test_parser.py           # 27 tests
+│   ├── test_detector.py         # 23 tests
+│   ├── test_scoring.py          # 23 tests
+│   ├── test_alerts.py           # 21 tests
+│   ├── test_mitre.py            # 10 tests
+│   ├── test_database.py         #  8 tests
+│   ├── test_dashboard.py        #  6 tests
+│   ├── test_security_audit.py   #  9 tests
+│   ├── test_detect_bruteforce.py#  5 tests (legacy CLI)
+│   └── test_web_app.py          #  3 tests (legacy web regressions)
+├── app.py                   # Flask SOC dashboard entrypoint (127.0.0.1:5000)
+├── detect_bruteforce.py     # Backward-compatible legacy CLI detector
+├── main.py                  # Alternative localhost entrypoint
+├── sample_auth.log          # Original 12-line synthetic sample log
+├── requirements.txt         # Flask & pytest
+└── README.md
 ```
 
-Each detection includes the source IP, rule ID, failed-attempt evidence, targeted usernames, first-seen time, last-seen time, and a clear reason for why the activity was flagged.
+---
 
-## MITRE ATT&CK Mapping
+# 💻 Example Input & Output
 
-| Technique | ID | Project Relevance |
-| --- | --- | --- |
-| Brute Force | `T1110` | The main detection focus is repeated SSH authentication failures. |
-| Password Guessing | `T1110.001` | Repeated failures against the same username can indicate password guessing. |
-| Password Spraying | `T1110.003` | One source IP attempting multiple usernames can indicate spraying or enumeration. |
-| Valid Accounts | `T1078` | A successful login after multiple failures may indicate a guessed or compromised account. |
+### Sample Input (`sample_auth.log`)
 
-## Testing
-
-The pytest suite covers:
-
-- Parsing `Failed password for invalid user ...` lines.
-- Parsing `Failed password for <user> ...` lines.
-- Parsing `Accepted password for <user> ...` lines.
-- Safely ignoring malformed log lines.
-- Counting PAM summary failure events.
-- Flagging repeated failures from a suspicious IP.
-- Flagging successful login after multiple recent failures.
-
-Run tests with:
-
-```bash
-python3 -m pytest -q
+```text
+Apr  9 13:31:42 ubuntu sshd[1200]: Accepted password for analyst from 198.51.100.10 port 53120 ssh2
+Apr  9 13:32:00 ubuntu sshd[1201]: Failed password for invalid user admin from 192.0.2.44 port 44550 ssh2
+Apr  9 13:32:04 ubuntu sshd[1202]: Failed password for root from 192.0.2.44 port 44551 ssh2
+Apr  9 13:32:09 ubuntu sshd[1203]: Failed password for invalid user test from 192.0.2.44 port 44552 ssh2
+Apr  9 13:32:14 ubuntu sshd[1204]: Failed password for backup from 192.0.2.44 port 44553 ssh2
+Apr  9 13:32:19 ubuntu sshd[1205]: Failed password for ubuntu from 192.0.2.44 port 44554 ssh2
+Apr  9 13:32:27 ubuntu sshd[1206]: Accepted password for ubuntu from 192.0.2.44 port 44555 ssh2
+Apr  9 13:34:10 ubuntu sshd[1301]: Failed password for deploy from 203.0.113.8 port 51200 ssh2
+Apr  9 13:40:15 ubuntu sshd[1302]: Failed password for deploy from 203.0.113.8 port 51201 ssh2
+Apr  9 13:41:50 ubuntu sshd[1401]: PAM 2 more authentication failures; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.99 user=service
+Apr  9 13:45:00 ubuntu sshd[1501]: Disconnected from authenticating user guest 203.0.113.77 port 52000 [preauth]
+This malformed sample line should be ignored safely by the parser.
 ```
 
-## Limitations
+### Sample Alert Output (Pipeline Summary)
 
-- The parser currently focuses on common IPv4 OpenSSH auth log formats.
-- IPv6 source addresses are not currently parsed.
-- Syslog lines without a year use the current year, which may misdate older rotated logs.
-- The rules are threshold-based and do not include environment-specific baselining.
-- The tool does not currently support allowlists for known scanners, VPN ranges, or admin jump hosts.
-- Follow mode is useful for a lab but is not a replacement for a production log shipper or SIEM pipeline.
-- Real production detections should include asset criticality, identity context, successful-login enrichment, and false-positive tuning.
+```text
+Alert SSH-130594645A75 [CRITICAL 99/100] (success_after_failures)
+  -> T1078 (Valid Accounts) | Tactic: Initial Access | Confidence: HIGH
+  -> T1110 (Brute Force)    | Tactic: Credential Access | Confidence: MEDIUM
 
-## Future Improvements
+Alert SSH-04D275A31B91 [HIGH 58/100] (ssh_brute_force)
+  -> T1110 (Brute Force)       | Tactic: Credential Access | Confidence: MEDIUM
+  -> T1110.003 (Password Spraying) | Tactic: Credential Access | Confidence: HIGH
 
-- Add IPv6 parsing support.
-- Add more OpenSSH log variants, including pre-auth disconnect and public-key failure patterns.
-- Add allowlist support for known scanners and trusted admin networks.
-- Add optional structured output for every parsed authentication event, not only detections.
-- Add GitHub Actions CI to run pytest automatically on pull requests.
-- Add configuration-file support for thresholds and environment-specific tuning.
-- Add severity tuning for privileged usernames such as `root`, `admin`, or service accounts.
+Alert SSH-42990BD60BAE [HIGH 55/100] (password_spraying)
+  -> T1110 (Brute Force)       | Tactic: Credential Access | Confidence: MEDIUM
+  -> T1110.003 (Password Spraying) | Tactic: Credential Access | Confidence: HIGH
 
-## Ethical Use
+IP Risk Summary (anti-double-counting):
+  192.0.2.44 -> 99/100 [CRITICAL] (peak=99, bonus=0, unique_events=6, findings=3)
+```
 
-This project is for authorized lab testing, defensive learning, and portfolio demonstration. Do not run brute-force tools or authentication testing against systems you do not own or have explicit permission to assess.
+---
+
+# ✅ Testing & Security Audit Results
+
+Executed inside `.venv`:
+
+```text
+.venv/bin/python -m pytest -v
+============================== 135 passed in 0.75s ==============================
+```
+
+| Test Category | Coverage |
+| --- | --- |
+| Log Parsing & Validation | IPv4 (`ipaddress`), ISO/syslog/leap-year timestamps, malformed lines, multi-file overlap dedup |
+| Threat Detection | Escalating boundaries (`4/5/9/10/19/20/25`), `300s` vs `301s` windows, paired invalid-user collapsing, PAM counts |
+| Risk Scoring | `0–100` clamping, all 4 severity bands, missing evidence, anti-double-counting, determinism |
+| Alerts & Exports | Deterministic IDs, status lifecycle, local path stripping, RFC-4180 CSV & CWE-1236 formula injection |
+| MITRE ATT&CK | Evidence-gated `T1110`, `T1110.001`, `T1110.003`, `T1078`, duplicate prevention |
+| SQLite Persistence | Foreign keys, transaction rollback, duplicate-safe re-ingestion, full audit trail |
+| Security Audit | CSRF on all `7` POST routes, `405`/`413`/`404` handling, SQLi & XSS immunity, offline secret scan (`0` secrets found) |
+
+Legacy CLI check: `text`, `json`, and `csv` outputs all verified (`exit 0`), with CWE-1236 CSV sanitization applied in both legacy and modern exporters.
+
+---
+
+# 💼 SOC Analyst L1 & Security Engineering Skills Demonstrated
+
+- **Log Analysis & Normalization:** Parsing noisy OpenSSH/PAM logs into validated, UTC-normalized events with preserved raw evidence.
+- **Detection Engineering:** Designing configurable sliding-window rules that minimize false positives and avoid burst under-counting.
+- **Risk Prioritization:** Building transparent, deterministic `0–100` risk scores that prevent overlapping-rule alert inflation.
+- **MITRE ATT&CK Alignment:** Conservatively mapping detections to `T1110`, `T1110.001`, `T1110.003`, and `T1078` with clear evidence & confidence.
+- **Incident Triage & Case Management:** Managing alert lifecycles, analyst notes, conclusions, and immutable audit trails in SQLite.
+- **Application Security (AppSec):** Implementing CSRF protection, CSP headers, HTML autoescaping, parameterized SQL, upload limits, and CWE-1236 CSV sanitization.
+- **Software Quality:** Writing clean, modular, type-hinted Python backed by **135 automated pytest tests**.
+
+---
+
+# ⚠️ Limitations & Production Readiness
+
+This tool is built as a **local educational SOC lab & portfolio project**, not an internet-exposed enterprise SIEM:
+
+- **IPv4 focus:** IPv6 addresses are currently rejected by strict IPv4 validation.
+- **No Geo-IP enrichment:** Does not claim geographic anomaly detection without real location data.
+- **No user authentication / RBAC:** Designed for single-analyst use on `127.0.0.1`.
+- **Local HTTP defaults:** `SESSION_COOKIE_SECURE` is unset for `http://127.0.0.1:5000`; set `SESSION_COOKIE_SECURE=True` and a persistent `SSH_ANALYZER_SECRET_KEY` behind HTTPS before any shared deployment.
+- **Dev server:** Use `gunicorn`/`waitress` behind a reverse proxy for production traffic.
+- **Offline dependency check:** Run `pip-audit` in an online environment to monitor live CVE advisories.
+- **Allowlists & baselining:** Known scanners, jump hosts, and distributed multi-IP low-and-slow spraying are not yet handled.
+
+---
+
+# 🔮 Future Improvements
+
+- IPv6 parsing and allowlist support for trusted admin/VPN CIDRs
+- Distributed (multi-IP) low-and-slow password-spraying correlation
+- Optional authenticated analyst login & role-based access control
+- Geo-IP / ASN enrichment via offline MaxMind DB
+- Direct `alert_id` lookup optimization for large SQLite databases
+- GitHub Actions CI running `pytest` and `pip-audit` automatically
+
+---
+
+# 👨‍💻 Author & Transparency
+
+## Vivek Kumar
+
+Aspiring **Cyber Security / SOC Analyst** building practical, explainable defensive security tools in Python.
+
+### Core Skills
+`Python` • `Linux` • `SSH Security` • `Log Analysis` • `Threat Detection` • `MITRE ATT&CK` • `SQLite` • `Flask` • `AppSec` • `Pytest` • `Git`
+
+> **AI Collaboration Note:** This repository was upgraded from the baseline SSH brute-force detection lab (`b4cb062`) in transparent phases on branch `upgrade/ssh-threat-detection` with AI pair-programming assistance (**Antigravity** generated the `ssh_analyzer/` modules, upgraded dashboard/templates, security audit fixes, tests, and this README draft). Review each module and the test suite carefully before presenting or customizing it in interviews.
+
+---
+
+# ⭐ Support
+
+If you found this project helpful:
+
+⭐ Star the repository
+
+🍴 Fork the repository
+
+📢 Share it with fellow learners
+
+💼 Connect and collaborate
+
+> "Raw logs are just noise until structured detection turns them into actionable security decisions."
